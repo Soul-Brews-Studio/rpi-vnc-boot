@@ -1,5 +1,5 @@
 [Unit]
-Description=Network over the cable, as vnc.txt says
+Description=Network, as vnc.txt says
 # As early as it can: it needs the card and nothing else
 DefaultDependencies=no
 RequiresMountsFor=/boot/firmware /var/lib/dhcpcd

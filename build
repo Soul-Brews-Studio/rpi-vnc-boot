@@ -39,7 +39,7 @@ tools() {
 
 # Runs a command in the tool box, as the calling user, with the lab at /lab and .work at /work.
 in_tools() {
-  docker run --rm -i --user "$(id -u):$(id -g)" --memory 3g --cpus "$(($(nproc) < 6 ? $(nproc) : 6))" \
+  docker run --rm -i --user "$(id -u):$(id -g)" --memory 3g --memory-swap 3g --cpus "$(($(nproc) < 6 ? $(nproc) : 6))" \
     -v "$lab:/lab:ro" -v "$work:/work" -e BASE_NAME="$base_name" -e BASE_SHA256="$base_sha256" -e BASE_URL="$base_url" \
     "$tools_tag" "$@"
 }

@@ -1,0 +1,12 @@
+[Unit]
+Description=Wi-Fi, as vnc.txt says
+# Started by "vnc-boot setup", only when vnc.txt names a Wi-Fi.
+DefaultDependencies=no
+Before=shutdown.target
+Conflicts=shutdown.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/opt/vnc-boot/vnc-boot wifi
+Restart=always
+RestartSec=2

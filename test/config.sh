@@ -24,6 +24,11 @@ try "no equals sign" 'server 192.0.2.20\n' 'vnc.txt, line 1: a setting looks lik
 try "address without /24" 'address = 192.0.2.10\n' 'vnc.txt, line 1: address is dhcp, or like'
 try "wrong port" 'port = 59000000\n' 'vnc.txt, line 1: port is a number'
 try "gateway without address" 'gateway = 192.0.2.1\n' 'gateway needs a fixed address'
+try "Wi-Fi" 'wifi = Cafe "home"\nwifi_password = a b=c#d1\nwifi_country = th\n' 'wifi=Cafe "home" wifi_password=set wifi_country=TH'
+try "Wi-Fi without a password" 'wifi = cafe\nwifi_country = DE\n' "wifi=cafe wifi_password= wifi_country=DE"
+try "Wi-Fi without a country" 'wifi = cafe\n' 'wifi needs wifi_country too'
+try "short Wi-Fi password" 'wifi_password = 1234567\n' 'vnc.txt, line 1: a Wi-Fi password has 8 to 63'
+try "wrong country" 'wifi_country = 49\n' 'vnc.txt, line 1: wifi_country is two letters'
 try "very long line" "server = $(printf 'x%.0s' {1..600})\n" 'the line is too long'
 rm -r "$t"
 got=$(qemu-aarch64 /work/build/arm64/vnc-boot check /nowhere)

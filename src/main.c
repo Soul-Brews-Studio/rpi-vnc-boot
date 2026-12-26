@@ -30,8 +30,9 @@ int main(int argc, char **argv)
     struct net n;
     struct found f[16];
 
-    if (strcmp(what, "find")) config_read(&c, file);
+    if (strcmp(what, "find") && strcmp(what, "wifi")) config_read(&c, file);
     if (!strcmp(what, "setup")) return setup(&c);
+    if (!strcmp(what, "wifi")) return wifi();
     if (!strcmp(what, "view")) return view(&c);
     if (!strcmp(what, "start")) {
         if (!*c.start || *c.error) return view(&c);
@@ -40,9 +41,9 @@ int main(int argc, char **argv)
         return 127;
     }
     if (!strcmp(what, "check")) {
-        printf("server=%s port=%d view_only=%s user=%s password=%s address=%s gateway=%s dns=%s resolution=%s keyboard=%s stats=%s start=%s\n",
+        printf("server=%s port=%d view_only=%s user=%s password=%s address=%s gateway=%s dns=%s resolution=%s keyboard=%s stats=%s wifi=%s wifi_password=%s wifi_country=%s start=%s\n",
                c.server, c.port, c.view_only ? "yes" : "no", c.user, *c.password ? "set" : "", c.address, c.gateway, c.dns,
-               c.resolution, c.keyboard, c.stats ? "yes" : "no", c.start);
+               c.resolution, c.keyboard, c.stats ? "yes" : "no", c.wifi, *c.wifi_password ? "set" : "", c.wifi_country, c.start);
         if (*c.error) printf("%s\n", c.error);
         return *c.error ? 1 : 0;
     }
@@ -55,7 +56,8 @@ int main(int argc, char **argv)
     fprintf(stderr,
             "vnc-boot start [FILE]   what the Pi runs: the \"start\" command of vnc.txt, or else the viewer\n"
             "vnc-boot view [FILE]    the viewer\n"
-            "vnc-boot setup [FILE]   as root, before the network: settings for dhcpcd, SSH if there is a key\n"
+            "vnc-boot setup [FILE]   as root, before the network: settings for dhcpcd and Wi-Fi, SSH if there is a key\n"
+            "vnc-boot wifi           as root: joins the Wi-Fi that setup found in vnc.txt\n"
             "vnc-boot check [FILE]   what it understands of vnc.txt\n"
             "vnc-boot find           VNC servers that announce themselves on this network\n");
     return 2;

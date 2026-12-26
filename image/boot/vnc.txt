@@ -2,9 +2,10 @@
 # Change them on any computer: put the SD card in, edit this file, save, and start the Pi again.
 # One setting on each line. A line that starts with # does nothing.
 
-# Which computer to show: its name or address, like 192.0.2.20
-# find          looks for one on the network. A Mac is found when Screen Sharing is on. If there are several: the first by name.
-# find NAME     the same, but only the computer with this name
+# Which computer to show. It must run a VNC server: on a Mac, switch on Screen Sharing.
+# find          looks for one on the network, as a Mac announces itself. If several answer: the first by name.
+# find NAME     only the one that shows itself by this name, like: find Anna's Mac
+# or its address, like 192.0.2.20. Many servers do not announce themselves (TigerVNC): then this is the way.
 server = find
 port = 5900
 
@@ -17,13 +18,20 @@ password =
 # yes: only show the screen. no: a keyboard and mouse on this Pi control that computer.
 view_only = no
 
+# Wi-Fi. Leave it empty for a network cable. All three lines, or without wifi_password if it has none.
+# wifi_country is two letters, like TH, DE or US: each country has its own radio rules. WPA2, also of a mixed WPA2/WPA3 network, but not WPA3 alone.
+wifi =
+wifi_password =
+wifi_country =
+
 # dhcp, or a fixed address for this Pi, like 192.0.2.10/24 (then gateway and dns too, if you need them)
 # With one cable straight to the other computer: 169.254.10.10/16
+# If wifi is filled in above, this is the address of the Wi-Fi card, and a cable always uses dhcp.
 address = dhcp
 gateway =
 dns =
 
-# Empty: the monitor's own choice, at most 1920x1080. Or like 1280x720.
+# Empty: the monitor's own choice, or 1920x1080 if that is wider than 1920. Or like 1280x720.
 resolution =
 
 # Keyboard layout: us, gb, de ... or two of them, like us,th (Alt+Shift changes)

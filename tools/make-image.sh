@@ -32,6 +32,7 @@ for p in libvncclient1 liblzo2-2 libxkbcommon0; do           # whose they are, a
   put "/opt/arm64/root/usr/share/doc/$p/copyright" /opt/vnc-boot/lib "$p.copyright" 644
 done
 put /lab/LICENCES.md /opt/vnc-boot LICENCES.md 644
+put /lab/image/etc/systemd/system/vnc-boot-wifi.service $units vnc-boot-wifi.service 644     # started by "vnc-boot setup" only
 for u in vnc-boot.service vnc-boot-net.service; do
   put "/lab/image/etc/systemd/system/$u" $units "$u" 644
   link "$units/multi-user.target.wants/$u" "$units/$u"
@@ -39,6 +40,9 @@ done
 put /lab/image/etc/ssh/sshd_config.d/10-vnc-boot.conf /etc/ssh/sshd_config.d 10-vnc-boot.conf 644
 printf 'made by rpi-vnc-boot\n' > "$tmp/cloud-init.disabled"
 put "$tmp/cloud-init.disabled" /etc/cloud cloud-init.disabled 644
+# With the cable in and Wi-Fi, each card answers for its own address only. Else the picture may come through the air.
+printf 'net.ipv4.conf.all.arp_ignore = 1\n' > "$tmp/sysctl.conf"
+put "$tmp/sysctl.conf" /etc/sysctl.d 90-vnc-boot.conf 644
 printf '[Main]\nMechanism=none\n' > "$tmp/swap.conf"
 printf 'mkdir /etc/rpi/swap.conf.d\n' >> "$script"
 put "$tmp/swap.conf" /etc/rpi/swap.conf.d vnc-boot.conf 644
@@ -73,6 +77,8 @@ e2fsck -fn "$root" > "$tmp/fsck.log" 2>&1 || { cat "$tmp/fsck.log" >&2; exit 1; 
 have() { debugfs -R "stat $1" "$root" 2>/dev/null | grep -q 'Inode:' || { echo "missing in the image: $1" >&2; exit 1; }; }
 have /usr/share/consolefonts/Uni2-TerminusBold32x16.psf.gz
 have /usr/sbin/dhcpcd
+have /usr/sbin/wpa_supplicant
+have /usr/sbin/iw
 for f in "$arm/vnc-boot" "$arm"/lib/*; do                    # every library that ours need: from us, or from Raspberry Pi OS
   aarch64-linux-gnu-readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'
 done | sort -u | while read -r l; do

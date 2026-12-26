@@ -2,9 +2,11 @@
 userconfig.service                  asks for a user name on the screen
 getty@tty1.service                  a login on the screen
 cloud-init-main.service             sets up accounts and network from other files; slow
-NetworkManager.service              dhcpcd does the one cable, and is there sooner
+NetworkManager.service              dhcpcd does it, and is there sooner
 NetworkManager-wait-online.service  "
-wpa_supplicant.service              Wi-Fi
+wpa_supplicant.service              vnc-boot-wifi.service does it, if vnc.txt names a Wi-Fi
+systemd-rfkill.service              would bring back a radio that was off before
+systemd-rfkill.socket               "
 bluetooth.service                   not used
 sshswitch.service                   would allow SSH without a key
 regenerate_ssh_host_keys.service    "vnc-boot setup" makes them when SSH is on
