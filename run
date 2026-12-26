@@ -15,6 +15,7 @@
   run view --window        the same in a window on this computer's desktop (needs remote-viewer; with --only also socat and sudo)
   run server stop | start [WxH] | freeze | thaw
   run server picture N | clock | desktop      what the test computer shows; desktop: windows to try keyboard and mouse in
+  run server hostile                          one that tries to break the viewer
   run server size                             a screen that becomes smaller while it is shown, announced as QEMU does it
   run server 4k | broken                      a large screen, sent as a Mac does; broken: hangs up in the middle of every first picture
   run server real HOST [PORT]                 a real computer in its place (its password: run set)
@@ -183,9 +184,9 @@ def server(what, *rest):
     elif what in ("4k", "broken"):
         inside("/lab/tools/testserver.sh", "stop")
         inside("/usr/bin/python3", "-I", "/lab/tools/largeserver.py", what, detach=True)
-    elif what == "size":
+    elif what in ("size", "hostile"):
         inside("/lab/tools/testserver.sh", "stop")
-        inside("/usr/bin/python3", "-I", "/lab/tools/sizeserver.py", detach=True)
+        inside("/usr/bin/python3", "-I", f"/lab/tools/{what}server.py", detach=True)
     elif what in ("freeze", "thaw"):
         inside("pkill", "-STOP" if what == "freeze" else "-CONT", "-x", "Xtigervnc")
     elif what in ("clock", "desktop"):

@@ -77,6 +77,10 @@ static void show_all(void)                                     // the first pict
 
 static rfbBool new_size(rfbClient *c)
 {
+    if (c->width < 1 || c->height < 1) {
+        library_says("its screen has no size (%dx%d)", c->width, c->height);
+        return FALSE;
+    }
     free(picture);
     picture = calloc((size_t)c->width * c->height, sizeof *picture);
     c->frameBuffer = (uint8_t *)picture;
@@ -236,6 +240,20 @@ rfbBool WriteToRFBServer(rfbClient *c, const char *out, unsigned n)
         out = (char *)list;
     }
     return library_write(c, out, n);
+}
+
+// The same for what comes in. libvncclient decodes whatever a server sends, asked for or not, and its decoder for TRLE (15) writes past
+// its memory when the server wants that (0.9.15). We never ask for TRLE: whoever sends the head of such a piece gets no further.
+rfbBool ReadFromRFBServer(rfbClient *c, char *out, unsigned n)
+{
+    static rfbBool (*library_read)(rfbClient *, char *, unsigned);
+    if (!library_read) *(void **)&library_read = dlsym(RTLD_NEXT, "ReadFromRFBServer");
+    if (!library_read(c, out, n)) return FALSE;
+    if (n == sz_rfbFramebufferUpdateRectHeader && !memcmp(out + 8, "\0\0\0\x0f", 4)) {
+        library_says("it sends a kind of picture that we did not ask for (TRLE)");
+        return FALSE;
+    }
+    return TRUE;
 }
 
 static void connect_now(const struct net *n)

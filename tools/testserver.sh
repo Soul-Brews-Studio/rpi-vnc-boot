@@ -14,7 +14,7 @@ case $1 in
   stop)
     pkill -x Xtigervnc || true
     pkill -CONT -x Xtigervnc || true                           # a frozen one ends only when it goes on
-    pkill -f 'relay.py|largeserver.py|sizeserver.py' || true
+    pkill -f 'relay.py|largeserver.py|sizeserver.py|hostileserver.py' || true
     for _ in $(seq 50); do pgrep -x Xtigervnc > /dev/null || break; sleep 0.1; done ;;
   picture) end; draw "$2" ;;
   clock)

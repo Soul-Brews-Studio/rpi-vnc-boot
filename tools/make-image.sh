@@ -28,6 +28,10 @@ units=/etc/systemd/system
 printf 'mkdir /opt/vnc-boot\nmkdir /opt/vnc-boot/lib\n' >> "$script"
 put "$arm/vnc-boot" /opt/vnc-boot vnc-boot 755
 for l in "$arm"/lib/*; do put "$l" /opt/vnc-boot/lib "$(basename "$l")" 644; done
+for p in libvncclient1 liblzo2-2 libxkbcommon0; do           # whose they are, and under which licence
+  put "/opt/arm64/root/usr/share/doc/$p/copyright" /opt/vnc-boot/lib "$p.copyright" 644
+done
+put /lab/LICENCES.md /opt/vnc-boot LICENCES.md 644
 for u in vnc-boot.service vnc-boot-net.service; do
   put "/lab/image/etc/systemd/system/$u" $units "$u" 644
   link "$units/multi-user.target.wants/$u" "$units/$u"

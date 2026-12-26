@@ -5,6 +5,7 @@ keyboard needed.
 
 - It is Raspberry Pi OS Lite (64-bit) with one small program added. The program draws straight on the monitor.
 - It **finds the computer by itself** on the wired network, or takes the one named in `vnc.txt` on the SD card.
+- It **needs a network cable**: Wi-Fi is switched off. A Zero 2 W has no Ethernet port and would need a USB network adapter (not tested).
 - With no cable, no server, or a server that restarts, it shows why it waits and its own address, and goes on by itself.
 
 ![The emulated Pi's screen, taken from QEMU](proof/pi3-picture.png)
@@ -13,7 +14,7 @@ keyboard needed.
 
 ## Build it, run it
 
-Needs Linux and docker, and Python 3 for `run`. Nothing is installed on the host; everything lands in `.work/`, which git ignores.
+Needs Linux, docker, curl and Python 3, about 7 GB of disk and 4 GB of free memory (`run key` and `run ssh` also OpenSSH). Nothing is installed on the host; everything lands in `.work/`, which git ignores.
 
 ```
 ./build        # download + check the sha256, make the tool container, make .work/out/rpi-vnc-boot.img
@@ -25,15 +26,15 @@ Needs Linux and docker, and Python 3 for `run`. Nothing is installed on the host
 ./run server desktop     # gives the test computer windows to type and draw in: try keyboard and mouse through the Pi
 ./run server real HOST   # puts a real computer in the test computer's place; its password: ./run set, see ./run
 ./run rm       # stop it and throw its card away
-./prove        # every claim on this page again, on new cards; writes proof/
+./prove        # the cases under "What was tested" again, on new cards; writes proof/
 ```
 
-On our machine (16 threads, others busy too): `./build image` 23 seconds once the tools are there, `./prove` 203 and 200
-seconds. The emulated Pi 3 shows the remote picture about 39 seconds after power-on; a real one was not measured.
+On our machine (16 threads, others busy too): `./build image` 23 seconds once the tools are there, `./prove` 200
+seconds, 275 with the Pi 4. The emulated Pi 3 shows the remote picture about 39 seconds after power-on; a real one was not measured.
 
 **The page of `./run view` asks for no password:** whoever opens it sees and controls what the Pi shows, and with `server real` that is
 a real computer. For that, start with `./run new virt --only you@example.com`: then only this Tailscale login gets in, and no port is
-open on this computer. Not from this computer itself: to Tailscale all its accounts look like its owner. Use `./run view --window` here.
+open on this computer. Go on with `./run server real HOST`, `./run set`, `./run power on` and `./run view --tailnet`. Not from this computer itself: to Tailscale all its accounts look like its owner. Use `./run view --window` here.
 
 `./run` without a word lists the rest: a running clock on the test computer, stop, freeze or restart its server, cut the network,
 change `vnc.txt`, pull the plug.
@@ -43,6 +44,13 @@ change `vnc.txt`, pull the plug.
 | Base image | Raspberry Pi OS Lite 64-bit, 2026-12-24 (Debian 13 "trixie", kernel 6.18) |
 | From | `https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-24/2026-12-24-raspios-trixie-arm64-lite.img.xz` |
 | sha256 | `32c714792587ada27dc9fb56fce9fe6f5232705d2321635ee6866078427e8e34`, as published beside it. `build` stops if it differs. Their GPG signature was not checked. |
+
+## Write the card
+
+1. Raspberry Pi Imager: choose `.work/out/rpi-vnc-boot.img` as a custom image, and a card of 8 GB or more. Say no if it offers its own
+   settings. It is one image for all 64-bit models; a Pi 4 Model B has its name and "© 2018" printed on the board.
+2. If the other computer asks for a password, or there are several, write that into `vnc.txt` on the card, see below.
+3. Put the card, a network cable and a monitor into the Pi, then the power.
 
 ## Settings: `vnc.txt`
 
@@ -93,10 +101,11 @@ Everything here is from `./prove`; its output is in [proof/results-first-run.txt
 [proof/results.txt](proof/results.txt).
 
 Two complete runs on 26 December 2026; before the second one the built image was thrown away and built again from the download.
-A third run the same day gave 36 of 37: the check of the second keyboard layout began to listen before Alt+Shift had arrived. The check
+A third run the same day gave 36 of 37 (its output was not kept): the check of the second keyboard layout began to listen before Alt+Shift had arrived. The check
 was wrong, not the viewer. It now presses the keys while it listens, and the fourth run gave 37 of 37
-([proof/results-after-book.txt](proof/results-after-book.txt); other work ran beside it, so its times are not comparable).
+([proof/results-fourth-run.txt](proof/results-fourth-run.txt); other work ran beside it, so its times are not comparable).
 With the Pi 4 Model B added, a fifth run gave 40 of 40 ([proof/results-pi4.txt](proof/results-pi4.txt); also with other work beside it).
+After a review, with a hostile server added, a sixth run gave 41 of 41 ([proof/results-review.txt](proof/results-review.txt)).
 "Equal" means: every pixel on QEMU's own display is the same as on the server's screen at that moment.
 
 | Case | Result: first / second run |
@@ -111,6 +120,7 @@ With the Pi 4 Model B added, a fifth run gave 40 of 40 ([proof/results-pi4.txt](
 | **Server restarts** | back after 1.7 s / 1.8 s |
 | Server hangs, goes on later | back after 1.3 s / 1.3 s |
 | Network dead on the way, the Pi's own cable still in | back after 1.3 s / 1.3 s |
+| **A hostile server** (sixth run): a screen of 0x0, and a picture that overruns the memory of libvncclient 0.9.15 | refused with a message, the viewer goes on. Without our check it crashed |
 | Server hangs up in the middle of every first picture | the message stays, nothing blinks |
 | The remote screen becomes smaller while it is shown, announced as QEMU does it (`virt`) | shown in the new size, equal |
 | A remote screen of 3840x2160 in one large piece, as a Mac sends it | shown as 1280x720, equal up to rounding |
@@ -143,9 +153,6 @@ Pi 4: a stand-in for its random number generator, which QEMU lacks and the first
   shows a desktop of its own account. We found no setting that always gives the second.
 - **Other VNC servers.** The tests use TigerVNC. One real Mac was shown by hand, from the emulated Pi (macOS 27, a screen of 3840x2160,
   with an account and with the VNC password), but only watched. Whether typing and clicking work on a Mac, and Windows, is not checked.
-
-To write a card: Raspberry Pi Imager takes `.work/out/rpi-vnc-boot.img` (or the `.img.xz`) as a custom image. Say no if it offers its
-own settings. It is one image for all 64-bit models; a Pi 4 Model B prints "Raspberry Pi 4 Model B" and "© 2018" on its board.
 
 ## How it works
 

@@ -8,7 +8,7 @@
 #   ./build test       unit tests of the viewer
 #   ./build clean      forget the built image, keep the download
 #
-# Everything lands in .work/ next to this script. Nothing is installed on the host; docker is the only need.
+# Everything lands in .work/ next to this script. Nothing is installed on the host; docker and curl are the only needs.
 set -euo pipefail
 lab=$(cd "$(dirname "$0")" && pwd)
 work=${RPI_VNC_WORK:-$lab/.work}
