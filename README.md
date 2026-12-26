@@ -8,7 +8,17 @@ keyboard needed.
 - It **needs a network cable**: Wi-Fi is switched off. A Zero 2 W has no Ethernet port and would need a USB network adapter (not tested).
 - With no cable, no server, or a server that restarts, it shows why it waits and its own address, and goes on by itself.
 
-![The emulated Pi's screen, taken from QEMU](proof/pi3-picture.png)
+Every picture below is the emulated Pi's own screen, taken from QEMU by `./prove` (all of them: [proof/](proof/)).
+
+| Raspberry Pi 4 Model B: the test computer's screen, no pixel different | With the panel, Ctrl+Alt+S (Pi 3) |
+|---|---|
+| ![Test picture on the Pi 4](proof/pi4-picture.png) | ![Test picture with CPU, GPU and RAM](proof/pi3-panel.png) |
+| **A remote screen of 800x600, scaled** | **No cable** |
+| ![Test picture with black borders](proof/pi3-server-800x600.png) | ![No network cable](proof/virt-no-cable.png) |
+| **The server is not running yet** | **A mistake in `vnc.txt`** |
+| ![Waiting for the remote screen](proof/pi3-server-not-there.png) | ![The settings file has a mistake](proof/pi3-mistake-in-vnc-txt.png) |
+
+What passed, line by line: [proof/results-review.txt](proof/results-review.txt), 41 of 41.
 
 **So far it has run in an emulator only.** What is still unproven on a real Pi is [listed below](#not-proven-until-it-runs-on-a-real-pi).
 
@@ -47,7 +57,7 @@ change `vnc.txt`, pull the plug.
 
 ## Write the card
 
-1. Raspberry Pi Imager: choose `.work/out/rpi-vnc-boot.img` as a custom image, and a card of 8 GB or more. Say no if it offers its own
+1. Raspberry Pi Imager: choose `.work/out/rpi-vnc-boot.img`, or the `.img.xz` of a release, as a custom image, and a card of 8 GB or more. Say no if it offers its own
    settings. It is one image for all 64-bit models; a Pi 4 Model B has its name and "© 2018" printed on the board.
 2. If the other computer asks for a password, or there are several, write that into `vnc.txt` on the card, see below.
 3. Put the card, a network cable and a monitor into the Pi, then the power.
