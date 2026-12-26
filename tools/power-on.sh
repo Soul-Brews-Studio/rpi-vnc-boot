@@ -23,6 +23,12 @@ if [ "$log" ]; then                                   # everything goes through 
 else
   extra+=(systemd.journald.forward_to_console=1)      # the log of the services goes to the serial port too
 fi
+if [ -f wifi ]; then                                  # two simulated radios, see radio.sh. The unit goes in through the kernel's command line
+  cp /lab/tools/radio.sh .                            # wifi.txt: name and password of the access point
+  /lab/tools/card.sh put radio.sh; /lab/tools/card.sh put wifi.txt
+  unit=$(printf '[Unit]\nDefaultDependencies=no\nRequiresMountsFor=/boot/firmware\nBefore=vnc-boot-net.service\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/bash /boot/firmware/radio.sh\n' | base64 -w0)
+  extra+=("systemd.set_credential_binary=systemd.extra-unit.radio.service:$unit" systemd.wants=radio.service)
+fi
 options=(
   -m "$([ "$machine" = raspi4b ] && echo 2G || echo 1G)" -smp 4 -accel tcg,thread=multi -netdev tap,id=cable,ifname=tap0,script=no,downscript=no
   -serial file:serial.log -no-reboot -display none -vnc "$([ ! -f /pi/only ] || echo 127.0.0.1):1,share=force-shared" -qmp unix:qmp.sock,server=on,wait=off

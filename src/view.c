@@ -30,6 +30,7 @@ static int left, top;                                          // of the picture
 static rfbClient *vnc;                                         // NULL: no connection
 static uint32_t *picture;                                      // the server's screen as it sent it
 static char server[160], reason[200], library[200];            // whom we show, why we do not, the last word of libvncclient
+static char told[500];                                         // what the waiting screen said last
 static double heard, asked, retry, since;                      // the server's last sign of life, our question for one, next try
 static bool drawn, wants_password;                             // drawn: the picture is on the monitor, no longer the message
 static bool stats;                                             // the panel is on
@@ -107,6 +108,7 @@ static void all_pixels(rfbClient *c)
 {
     if (drawn || !screen.px || (missing > 0 && now() - since < 5)) return;
     drawn = true;
+    *told = 0;
     show_all();
     say("PICTURE on the screen: %s, \"%s\", %dx%d shown as %dx%d", server, c->desktopName, c->width, c->height, scale.dw, scale.dh);
 }
@@ -221,7 +223,7 @@ static bool choose(const struct net *n, char *host, size_t size, int *port)   //
     }
     *server = 0;
     if (count) snprintf(reason, sizeof reason, "There is \"%s\", but not \"%s\"", f[0].name, name);
-    else snprintf(reason, sizeof reason, "No VNC server has announced itself on this network yet");
+    else snprintf(reason, sizeof reason, "No VNC server has announced itself on this network yet. Not every one does that: then write its address into vnc.txt");
     return false;
 }
 
@@ -299,6 +301,8 @@ static void connect_now(const struct net *n)
             snprintf(reason, sizeof reason, *conf->password ? "The server does not accept the password in vnc.txt"
                                                             : "The server wants a password; put it into vnc.txt");
             retry = now() + 30;                                // many servers lock out who tries too often
+        } else if (!*conf->user && (strstr(library, ": 30") || strstr(library, ", 30"))) {     // the ways to log in that it offers
+            snprintf(reason, sizeof reason, "It wants an account, as a Mac does: fill in user and password in vnc.txt");
         } else {
             snprintf(reason, sizeof reason, "It does not speak VNC with us: %s", *library ? library : "it closed the connection");
         }
@@ -335,7 +339,8 @@ static void turn_stats(void *ctx)
 
 // ---- the waiting screen
 
-static char lines[8][80];
+#define LINES 14
+static char lines[LINES][80];
 static int line_count;
 
 static void line(const char *fmt, ...)                         // long ones go on in the next line
@@ -347,7 +352,7 @@ static void line(const char *fmt, ...)                         // long ones go o
     va_end(a);
     int room = screen.w / 16 - 4;
     if (room > 76) room = 76;
-    while (line_count < 8) {
+    while (line_count < LINES) {
         int n = strlen(s);
         if (n > room)
             for (n = room; n > room / 2 && s[n] != ' ';) n--;
@@ -367,15 +372,28 @@ static void waiting(const struct net *n)
         line("%s", conf->error);
         line(" ");
         line("Put the SD card into a computer, correct vnc.txt, and start again");
-    } else if (!n->wired) {
+    } else if (*conf->wifi && !n->cable) {
+        char why[100] = "";
+        FILE *f = fopen(WIFI_STATE, "r");
+        if (f) {
+            if (fgets(why, sizeof why, f)) why[strcspn(why, "\n")] = 0;
+            fclose(f);
+        }
+        snprintf(title, sizeof title, "No network yet");
+        line("Wi-Fi \"%s\"", conf->wifi);
+        line("%s", n->radio && *why ? why : seconds < 30 ? "Waiting for the Wi-Fi card of this Pi" : "This Pi has no Wi-Fi card that works");
+        if (!*conf->wifi_password) line("wifi_password is empty: that is right only for a Wi-Fi without one");
+        line(" ");
+        line("A network cable works too");
+    } else if (!n->wired && !n->cable) {
         snprintf(title, sizeof title, "No wired network");
-        line("This Pi has no Ethernet port that works");
+        line("This Pi has no Ethernet port that works. For Wi-Fi, fill in wifi in vnc.txt");
     } else if (!n->cable) {
         snprintf(title, sizeof title, "No network cable");
-        line("Plug a cable into the Ethernet port");
+        line("Plug a cable into the Ethernet port%s", n->radio ? ", or fill in wifi in vnc.txt" : "");
     } else if (!*n->address) {
         snprintf(title, sizeof title, "Waiting for a network address");
-        line("The cable is in; the network has not given this Pi an address yet");
+        line("The %s; the network has not given this Pi an address yet", n->wifi ? "Wi-Fi is connected" : "cable is in");
     } else if (!*server) {
         snprintf(title, sizeof title, "Looking for a screen to show");
         line("%s", *reason ? reason : "Asking the network for VNC servers");
@@ -388,10 +406,14 @@ static void waiting(const struct net *n)
         line("%s", server);
         line("%s", *reason ? reason : "Connecting");
     }
+    char words[sizeof told];                                   // the log has them too, once
+    int size = snprintf(words, sizeof words, "%s:", title);
+    for (int i = 0; i < line_count && size < (int)sizeof words; i++) size += snprintf(words + size, sizeof words - size, " %s", lines[i]);
+    if (strcmp(words, told)) say("on the screen: %s", strcpy(told, words));
     line(" ");
     line("This Pi: %s", *n->address ? n->address : "no address");
     line("Waiting for %d:%02d", seconds / 60, seconds % 60);
-    const char *all[8];
+    const char *all[LINES];
     for (int i = 0; i < line_count; i++) all[i] = lines[i];
     screen_message(&screen, title, all, line_count);
     show(0, 0, screen.w, screen.h);
@@ -404,7 +426,7 @@ static void look_at_network(struct net *n)
     static struct net old = { .index = -1 };
     net_state(n);
     if (n->index != old.index || n->cable != old.cable || strcmp(n->address, old.address))
-        say("network: %s, cable %s, address %s", n->wired ? n->card : "no wired card", n->cable ? "in" : "out",
+        say("network: %s, %s %s, address %s", *n->card ? n->card : "no card", n->wifi ? "Wi-Fi" : "cable", n->cable ? "in" : "out",
             *n->address ? n->address : "none");
     old = *n;
 }
@@ -441,8 +463,8 @@ static void every_second(void)
         }
     }
     if (vnc) {
-        offline = n.cable && *n.address ? 0 : offline + 1;
-        if (offline >= 3) drop(n.cable ? "this Pi lost its address" : "the network cable is out");
+        offline = n.cable && *n.address && net_still_ours(vnc->sock) ? 0 : offline + 1;        // a picture that runs over one card goes on
+        if (offline >= 3) drop(n.cable ? "this Pi lost its address" : *conf->wifi ? "the network is gone" : "the network cable is out");
         else if (now() - heard > 12) drop("the server stopped answering");
         else if (now() - heard > 4 && now() - asked > 4) {     // nothing moves on its screen, or it is gone: ask for one pixel
             asked = now();

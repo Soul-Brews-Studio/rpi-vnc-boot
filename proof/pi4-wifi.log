@@ -1,0 +1,161 @@
+e2fsck 1.47.2 (1-Jan-2025)
+rootfs: recovering journal
+rootfs: clean, 73773/472320 files, 536641/1964032 blocks
+[!p]104[?7h[   24.286253] systemd-modules-load[208]: Inserted module 'zram'
+[   24.333313] systemd[1]: Starting systemd-journal-flush.service - Flush Journal to Persistent Storage...
+[   24.603014] systemd[1]: Finished systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+[   24.681737] systemd[1]: Reached target local-fs-pre.target - Preparation for Local File Systems.
+[   24.721322] systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+[   24.794786] systemd[1]: Finished systemd-journal-flush.service - Flush Journal to Persistent Storage.
+[   25.202787] systemd-udevd[252]: Using default interface naming scheme 'v257'.
+[   25.288872] systemd[1]: Started systemd-timesyncd.service - Network Time Synchronization.
+[   25.300937] systemd[1]: Reached target time-set.target - System Time Set.
+[   25.343870] systemd[1]: Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+[   25.530584] systemd-udevd[252]: /usr/lib/udev/rules.d/90-alsa-restore.rules:18 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   25.535948] systemd-udevd[252]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:18 The line has no effect any more, dropping.
+[   25.539017] systemd-udevd[252]: /usr/lib/udev/rules.d/90-alsa-restore.rules:22 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   25.541796] systemd-udevd[252]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:22 The line has no effect any more, dropping.
+[   25.565801] systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+[   27.555618] mtp-probe[270]: checking bus 1, device 4: "/sys/devices/platform/soc/fe980000.usb/usb1/1-1/1-1.2"
+[   27.719979] mtp-probe[269]: checking bus 1, device 3: "/sys/devices/platform/soc/fe980000.usb/usb1/1-1/1-1.1"
+[   27.723342] mtp-probe[270]: bus: 1, device: 4 was not an MTP device
+[   27.726076] mtp-probe[269]: bus: 1, device: 3 was not an MTP device
+[   27.731217] mtp-probe[271]: checking bus 1, device 5: "/sys/devices/platform/soc/fe980000.usb/usb1/1-1/1-1.3"
+[   27.831544] mtp-probe[271]: bus: 1, device: 5 was not an MTP device
+[   28.240914] systemd[1]: Found device dev-disk-by\x2dpartuuid-fb9e8f02\x2d01.device - /dev/disk/by-partuuid/fb9e8f02-01.
+[   28.258965] systemd[1]: Mounting boot-firmware.mount - /boot/firmware...
+[   28.564861] systemd[1]: Mounted boot-firmware.mount - /boot/firmware.
+[   28.577964] systemd[1]: Reached target local-fs.target - Local File Systems.
+[   28.596807] systemd[1]: Listening on systemd-sysext.socket - System Extension Image Management.
+[   28.609863] systemd-timesyncd[227]: Network configuration changed, trying to establish connection.
+[   28.617384] systemd[1]: apparmor.service - Load AppArmor profiles skipped, unmet condition check ConditionSecurity=apparmor
+[   28.624639] systemd[1]: Starting radio.service...
+[   28.693589] systemd[1]: Starting systemd-binfmt.service - Set Up Additional Binary Formats...
+[   28.735487] systemd[1]: Starting systemd-tmpfiles-setup.service - Create System Files and Directories...
+[   29.220808] systemd[1]: proc-sys-fs-binfmt_misc.automount: Got automount request for /proc/sys/fs/binfmt_misc, triggered by 276 (systemd-binfmt)
+[   29.241851] systemd[1]: Mounting proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System...
+[   29.318642] systemd-tmpfiles[277]: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
+[   29.560315] systemd[1]: Mounted proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System.
+[   29.620877] systemd[1]: Finished systemd-binfmt.service - Set Up Additional Binary Formats.
+[   29.634223] systemd-timesyncd[227]: Network configuration changed, trying to establish connection.
+[   29.639684] systemd-timesyncd[227]: Network configuration changed, trying to establish connection.
+[   29.671682] systemd-timesyncd[227]: Network configuration changed, trying to establish connection.
+[   29.703423] systemd-timesyncd[227]: Network configuration changed, trying to establish connection.
+[   29.846543] systemd[1]: Finished systemd-tmpfiles-setup.service - Create System Files and Directories.
+[   29.940967] systemd[1]: ldconfig.service - Rebuild Dynamic Linker Cache skipped, no trigger condition checks were met.
+[   29.943272] systemd[1]: systemd-firstboot.service - First Boot Wizard skipped, unmet condition check ConditionFirstBoot=yes
+[   29.958357] systemd[1]: first-boot-complete.target - First Boot Complete skipped, unmet condition check ConditionFirstBoot=yes
+[   29.959657] systemd[1]: systemd-journal-catalog-update.service - Rebuild Journal Catalog skipped, unmet condition check ConditionNeedsUpdate=/var
+[   29.963194] systemd[1]: systemd-machine-id-commit.service - Save Transient machine-id to Disk skipped, unmet condition check ConditionPathIsMountPoint=/etc/machine-id
+[   29.967798] systemd[1]: systemd-update-done.service - Update is Completed skipped, no trigger condition checks were met.
+[   29.971805] systemd[1]: Reached target sysinit.target - System Initialization.
+[   29.973649] systemd[1]: fstrim.timer: Refusing to start, unit fstrim.service to trigger not loaded.
+[   29.975396] systemd[1]: Failed to start fstrim.timer - Discard unused filesystem blocks once a week.
+[   29.985498] systemd[1]: Started logrotate.timer - Daily rotation of log files.
+[   29.988763] systemd[1]: Started systemd-tmpfiles-clean.timer - Daily Cleanup of Temporary Directories.
+[   29.992871] systemd[1]: Reached target timers.target - Timer Units.
+[   29.994535] systemd[1]: Listening on avahi-daemon.socket - Avahi mDNS/DNS-SD Stack Activation Socket.
+[   29.995915] systemd[1]: Listening on dbus.socket - D-Bus System Message Bus Socket.
+[   30.156909] systemd[1]: Listening on sshd-unix-local.socket - OpenSSH Server Socket (systemd-ssh-generator, AF_UNIX Local).
+[   30.158576] systemd[1]: Listening on systemd-hostnamed.socket - Hostname Service Socket.
+[   30.159946] systemd[1]: Reached target sockets.target - Socket Units.
+[   30.165832] systemd[1]: systemd-pcrphase-sysinit.service - TPM PCR Barrier (Initialization) skipped, unmet condition check ConditionSecurity=measured-uki
+[   30.167054] systemd[1]: Reached target basic.target - Basic System.
+[   30.167976] systemd[1]: System is tainted: unmerged-bin
+[   30.184750] systemd[1]: Starting avahi-daemon.service - Avahi mDNS/DNS-SD Stack...
+[   30.208687] systemd[1]: Starting dbus.service - D-Bus System Message Bus...
+[   30.210498] systemd[1]: getty-static.service - getty on tty2-tty6 if dbus and logind are not available skipped, unmet condition check ConditionPathExists=!/usr/bin/dbus-daemon
+[   30.217200] systemd[1]: Reached target getty.target - Login Prompts.
+[   30.439229] systemd[1]: Starting systemd-logind.service - User Login Management...
+[   30.445690] systemd[1]: systemd-pcrphase.service - TPM PCR Barrier (User) skipped, unmet condition check ConditionSecurity=measured-uki
+[   30.670203] systemd[1]: Started vnc-boot.service - The screen of another computer (VNC).
+[   30.912587] avahi-daemon[297]: Found user 'avahi' (UID 101) and group 'avahi' (GID 104).
+[   30.929561] avahi-daemon[297]: Successfully dropped root privileges.
+[   30.937254] avahi-daemon[297]: avahi-daemon 0.8 starting up.
+[   31.347675] systemd[1]: Started dbus.service - D-Bus System Message Bus.
+[   31.490103] systemd[1]: Started avahi-daemon.service - Avahi mDNS/DNS-SD Stack.
+[   31.544951] avahi-daemon[297]: Successfully called chroot().
+[   31.567030] avahi-daemon[297]: Successfully dropped remaining capabilities.
+[   31.570171] avahi-daemon[297]: No service file found in /etc/avahi/services.
+[   31.631274] avahi-daemon[297]: Joining mDNS multicast group on interface lo.IPv6 with address ::1.
+[   31.646336] avahi-daemon[297]: New relevant interface lo.IPv6 for mDNS.
+[   31.658777] avahi-daemon[297]: Joining mDNS multicast group on interface lo.IPv4 with address 127.0.0.1.
+[   31.696991] avahi-daemon[297]: New relevant interface lo.IPv4 for mDNS.
+[   31.699980] avahi-daemon[297]: Network interface enumeration completed.
+[   31.751513] avahi-daemon[297]: Registering new address record for ::1 on lo.*.
+[   31.765088] avahi-daemon[297]: Registering new address record for 127.0.0.1 on lo.IPv4.
+[   33.010073] avahi-daemon[297]: Server startup complete. Host name is raspberrypi.local. Local service cookie is 3752120783.
+[   34.209943] systemd-logind[302]: Watching system buttons on /dev/input/event0 (QEMU QEMU USB Keyboard)
+[   34.212583] systemd-logind[302]: New seat seat0.
+[   34.243106] vnc-boot[304]: [   34.2] network: wlan0, Wi-Fi out, address none
+[   34.251491] systemd[1]: Started systemd-logind.service - User Login Management.
+[   34.329103] vnc-boot[304]: [   34.3] monitor: BCM2708 FB (framebuffer), 1280x720, 32 bits
+[   34.334984] vnc-boot[304]: [   34.3] input: QEMU QEMU USB Keyboard
+[   34.433642] vnc-boot[304]: [   34.4] input: QEMU QEMU USB Tablet (points at a place)
+[   34.462227] vnc-boot[304]: [   34.4] on the screen: No network yet: Wi-Fi "Test Wi-Fi" Waiting for the Wi-Fi card of this Pi   A network cable works too
+[   35.685820] systemd-run[353]: Running as unit: room.service
+[   35.730475] systemd[1]: Finished radio.service.
+[   35.794650] systemd[1]: Starting vnc-boot-net.service - Network, as vnc.txt says...
+[   35.971836] vnc-boot[367]: [   36.0] network: fixed address 10.0.2.78/24
+[   36.016978] vnc-boot[367]: [   36.0] wifi: "Test Wi-Fi", country TH
+[   36.200763] systemd[1]: Started vnc-boot-wifi.service - Wi-Fi, as vnc.txt says.
+[   36.236559] vnc-boot[367]: [   36.2] ssh: on, for root with 1 key and no password
+[   36.366615] systemd[1]: sshd-keygen.service - Generate sshd host keys on first boot skipped, unmet condition check ConditionFirstBoot=yes
+[   36.770228] systemd[1]: Started vnc-boot-net.service - Network, as vnc.txt says.
+[   36.910574] vnc-boot[304]: [   36.8] on the screen: No network yet: Wi-Fi "Test Wi-Fi" Looking for it. Is the name right, is it near, and does it allow WPA2?   A network cable works too
+[   37.027855] systemd[1]: Reached target network.target - Network.
+[   37.114278] vnc-boot[376]: [   37.1] wifi: Successfully initialized wpa_supplicant
+[   37.213447] systemd[1]: Started room.service - [systemd-run] /usr/sbin/ip netns exec room wpa_supplicant -D nl80211 -i wlan1 -b air -c /run/room.conf.
+[   37.279972] systemd[1]: Starting ssh.service - OpenBSD Secure Shell server...
+[   37.778844] systemd[1]: Starting systemd-user-sessions.service - Permit User Sessions...
+[   37.888695] dhcpcd[383]: dhcpcd-10.1.0 starting
+[   37.899213] dhcpcd[383]: dhcpcd-10.1.0 starting
+[   38.053051] ip[384]: Successfully initialized wpa_supplicant
+[   38.059943] dhcpcd[387]: dev: loaded udev
+[   38.063010] dhcpcd[387]: dev: loaded udev
+[   38.142222] systemd[1]: Finished systemd-user-sessions.service - Permit User Sessions.
+[   38.275630] systemd[1]: Reached target multi-user.target - Multi-User System.
+[   38.412809] ip[384]: rfkill: Cannot get wiphy information
+[   38.451162] vnc-boot[376]: [   38.4] wifi: wlan0: CTRL-EVENT-REGDOM-CHANGE init=USER type=COUNTRY alpha2=TH
+[   38.588852] dhcpcd[387]: no interfaces have a carrier
+[   38.590408] dhcpcd[387]: [0;1;38:5:185mno interfaces have a carrier
+[   38.591392] dhcpcd[387]: wlan0: waiting for carrier
+[   38.592271] dhcpcd[387]: wlan0: waiting for carrier
+[   38.722675] sshd[402]: Server listening on 0.0.0.0 port 22.
+[   38.724939] sshd[402]: Server listening on :: port 22.
+[   38.726741] systemd[1]: Started ssh.service - OpenBSD Secure Shell server.
+[   38.729632] systemd[1]: Startup finished in 11.293s (kernel) + 27.434s (userspace) = 38.728s.
+[   43.730235] ip[384]: wlan1: interface state UNINITIALIZED->ENABLED
+[   43.734198] ip[384]: wlan1: AP-ENABLED
+[   43.736505] ip[384]: wlan1: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id_str=]
+[   53.471344] vnc-boot[376]: [   53.5] wifi: wlan0: SME: Trying to authenticate with 02:00:00:00:01:00 (SSID='Test Wi-Fi' freq=2437 MHz)
+[   53.483559] vnc-boot[376]: [   53.5] wifi: wlan0: Trying to associate with 02:00:00:00:01:00 (SSID='Test Wi-Fi' freq=2437 MHz)
+[   53.506807] vnc-boot[376]: [   53.5] wifi: wlan0: Associated with 02:00:00:00:01:00
+[   53.508594] vnc-boot[376]: [   53.5] wifi: wlan0: CTRL-EVENT-SUBNET-STATUS-UPDATE status=0
+[   53.542053] ip[384]: wlan1: AP-STA-CONNECTED 02:00:00:00:00:00
+[   53.543328] ip[384]: wlan1: EAPOL-4WAY-HS-COMPLETED 02:00:00:00:00:00
+[   53.555668] vnc-boot[376]: [   53.6] wifi: wlan0: WPA: Key negotiation completed with 02:00:00:00:01:00 [PTK=CCMP GTK=CCMP]
+[   53.557497] vnc-boot[376]: [   53.6] wifi: wlan0: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:01:00 completed [id=0 id_str=]
+[   53.561973] dhcpcd[387]: wlan0: carrier acquired
+[   53.563934] dhcpcd[387]: wlan0: carrier acquired
+[   53.565269] dhcpcd[387]: wlan0: connected to Access Point: Test Wi-Fi
+[   53.566256] dhcpcd[387]: wlan0: connected to Access Point: Test Wi-Fi
+[   53.585461] dhcpcd[387]: DUID 00:01:00:01:32:bf:58:cc:02:00:00:00:00:00
+[   53.587310] dhcpcd[387]: wlan0: IAID 00:00:00:00
+[   53.588887] dhcpcd[387]: wlan0: using static address 10.0.2.78/24
+[   53.590408] dhcpcd[387]: DUID 00:01:00:01:32:bf:58:cc:02:00:00:00:00:00
+[   53.592265] dhcpcd[387]: wlan0: IAID 00:00:00:00
+[   53.593846] dhcpcd[387]: wlan0: using static address 10.0.2.78/24
+[   53.597043] avahi-daemon[297]: Joining mDNS multicast group on interface wlan0.IPv4 with address 10.0.2.78.
+[   53.598467] dhcpcd[387]: wlan0: adding route to 10.0.2.0/24
+[   53.599581] avahi-daemon[297]: New relevant interface wlan0.IPv4 for mDNS.
+[   53.600654] avahi-daemon[297]: Registering new address record for 10.0.2.78 on wlan0.IPv4.
+[   53.601875] dhcpcd[387]: wlan0: adding route to 10.0.2.0/24
+[   54.584954] vnc-boot[304]: [   54.6] network: wlan0, Wi-Fi in, address 10.0.2.78
+[   54.586755] vnc-boot[304]: [   54.6] on the screen: Looking for a screen to show: Asking the network for VNC servers
+[   55.166848] vnc-boot[304]: [   55.0] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   55.168939] vnc-boot[304]: [   55.0] on the screen: Connected: Test picture (10.0.2.2:5900) Its first picture is on the way
+[   55.173409] avahi-daemon[297]: Joining mDNS multicast group on interface wlan0.IPv6 with address fe80::ff:fe00:0.
+[   55.175637] avahi-daemon[297]: New relevant interface wlan0.IPv6 for mDNS.
+[   55.177151] avahi-daemon[297]: Registering new address record for fe80::ff:fe00:0 on wlan0.*.
+[   55.216820] vnc-boot[304]: [   55.2] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720

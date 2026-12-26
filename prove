@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Repeats the tests of the README on new SD cards and writes what happened to proof/. Takes about 4 minutes and 3 GB of memory.
+"""Repeats the tests of the README on new SD cards and writes what happened to proof/. Takes about 6 minutes and 8 GB of memory.
 
-  ./prove            everything: first the start times with one Pi alone (a Pi 3, then a Pi 4), then the other cases, three Pis side by side
-  ./prove start | pi4 | server | cable | settings | own | mistake      only these parts
+  ./prove            everything: first the start times with one Pi alone (a Pi 3, then a Pi 4), then the other cases, four Pis side by side
+  ./prove start | pi4 | wifi | server | cable | settings | own | mistake      only these parts
 
 It ends with 0 only if every line of proof/results.txt says ok.
 """
@@ -52,20 +52,25 @@ class Pi:
     def shot(self, name):
         self.run("shot", PROOF / f"{name}.png")
 
-    def message(self, name):                                   # a picture of the waiting screen, and that there is a message on it
+    def message(self, name, words):                            # a picture of the waiting screen, and that it says these words
+        end, said = time.time() + 5, ""
+        while words not in said and time.time() < end:         # its line comes a moment after the one with the reason
+            time.sleep(0.05)
+            said = ([""] + re.findall(r"on the screen: (.*)", self.log()))[-1]
         self.shot(name)
         seen = self.exec("""/usr/bin/python3 -I -c 'from PIL import Image
 i = Image.open("/pi/shown.png").convert("RGB"); d = list(i.getdata())
 print(i.getpixel((5, 5)) == (16, 21, 28), d.count((255, 255, 255)) > 500, d.count((0x9f, 0xb3, 0xc8)) > 1000)'""").strip()
-        self.say(seen == "True True True", f"the screen says why there is no picture: proof/{name}.png")
+        good = seen == "True True True" and words in said
+        self.say(good, f"the screen says why there is no picture: \"{words}\", proof/{name}.png" + ("" if good else f"; last: {said}, {seen}"))
 
-    def back(self, what, repair, seconds=60):                  # repair something, and wait for the picture
+    def back(self, what, repair, seconds=60, least=0):         # repair something, and wait for the picture; it cannot be there before "least"
         before, start = len(self.pictures()), time.time()
         repair()
         self.wait(f"picture after: {what}", "PICTURE on the screen", seconds, before)
         took = time.time() - start
         good, pixels = self.same()
-        self.say(good, f"{what}: picture back after {took:.1f} s; {pixels}")
+        self.say(good and took >= least, f"{what}: picture back after {took:.1f} s; {pixels}")
 
     def power_on(self, what, seconds=180):
         start = time.time()
@@ -122,12 +127,38 @@ def pi4(pi):
     pi.power_on("Raspberry Pi 4 Model B: second start")
 
 
+def wifi(pi):                                                  # no cable: wlan0 of the Pi, a simulated radio, and an access point behind it
+    pi.run("new", "pi4", "wifi")
+    pi.run("key")
+    pi.run("set", "wifi_password = not the password")
+    pi.run("power", "on")
+    pi.wait("refusal", "reason=WRONG_KEY")
+    time.sleep(3)
+    pi.message("pi4-wifi-wrong-password", "The password is wrong")
+    pi.say("The Wi-Fi is connected" not in pi.log(), "and it never says that the Wi-Fi is connected")
+    pi.run("power", "off")
+    pi.run("set", 'wifi_password = 19" radio #1', "address = 10.0.2.78/24")
+    pi.power_on("Pi 4, Wi-Fi with WPA2 and a fixed address, no cable")
+    log = pi.log()
+    pi.say("wlan0, Wi-Fi in, address 10.0.2.78" in log and "cable in" not in log, "the address is on wlan0, and there was never a cable")
+    pi.shot("pi4-wifi-picture")
+    (PROOF / "pi4-wifi.log").write_text(log)
+    # stopped first: the access point would turn its radio on again at once
+    gap = "systemctl kill -s STOP room; ip netns exec room ip link set wlan1 down; sleep 15; systemctl restart room"
+    pi.back("the access point is off for 15 s", lambda: pi.run("ssh", f"systemd-run --no-block sh -c '{gap}'"), 90, 15)
+    pi.say("the network is gone" in pi.log(), "and the Pi noticed: " + (re.findall(r"ended after .*", pi.log()) or ["no"])[-1])
+    pi.run("power", "off")
+    pi.run("wifi", "Open cafe")
+    pi.run("set", "wifi = Open cafe", "wifi_password =", "address = dhcp")
+    pi.power_on("Pi 4, Wi-Fi without a password, address by DHCP")
+
+
 def server(pi):
     pi.run("new")
     pi.server("stop")
     pi.run("power", "on")
-    pi.wait("waiting screen", "no picture: No VNC server|no VNC server runs on it")
-    pi.message("pi3-server-not-there")
+    pi.wait("waiting screen", "on the screen: .*no VNC server runs on it")
+    pi.message("pi3-server-not-there", "no VNC server runs on it")
     pi.back("server not there when the Pi starts, comes later", lambda: pi.server("start"))
     pi.server("picture", 111)
     good, pixels = pi.same()
@@ -137,18 +168,18 @@ def server(pi):
 
     pi.server("stop")
     time.sleep(6)
-    pi.message("pi3-server-down")
+    pi.message("pi3-server-down", "no VNC server runs on it")
     pi.back("server down for 6 s", lambda: pi.server("start"))
     pi.back("server restarts at once", lambda: (pi.server("stop"), pi.server("start")))
     lost = len(re.findall("stopped answering", pi.log()))
     pi.server("freeze")
     pi.wait("notice that the server hangs", "stopped answering", 40, lost)
-    pi.message("pi3-server-hangs")
+    pi.message("pi3-server-hangs", "The server stopped answering")
     pi.back("server hangs, and goes on later", lambda: pi.server("thaw"))
     lost = len(re.findall("stopped answering", pi.log()))
     pi.run("cable", "out")
     pi.wait("notice that the network is dead", "stopped answering", 40, lost)
-    pi.message("pi3-network-dead")
+    pi.message("pi3-network-dead", "The server stopped answering")
     pi.back("network dead somewhere on the way, the Pi's own cable still in", lambda: pi.run("cable", "in"))
 
     for size, shown in (("1920x1080", "1280x720"), ("800x600", "960x720")):
@@ -202,7 +233,7 @@ def cable(pi):
     pi.wait("waiting screen", "cable out, address none")
     pi.wait("monitor", "monitor: ")
     time.sleep(2)
-    pi.message("virt-no-cable")
+    pi.message("virt-no-cable", "Plug a cable into the Ethernet port")
     pi.back("no cable when the Pi starts, plugged in later", lambda: pi.run("cable", "in"))
     pi.shot("virt-picture")
     pi.say("(KMS)" in pi.log(), "the display goes through a KMS driver: " + re.search(r"monitor: (.*)", pi.log())[1])
@@ -211,7 +242,7 @@ def cable(pi):
     pi.run("cable", "out")
     pi.wait("notice of the cable", "the network cable is out", 30, out)
     time.sleep(1.5)
-    pi.message("virt-cable-out")
+    pi.message("virt-cable-out", "Plug a cable into the Ethernet port")
     pi.back("cable pulled out and put back", lambda: pi.run("cable", "in"))
     ended = len(re.findall("ended after", pi.log()))
     pi.server("size")
@@ -283,13 +314,13 @@ def mistake(pi):
     pi.wait("address", "address from DHCP")
     pi.wait("monitor", "monitor: ")
     time.sleep(3)
-    pi.message("pi3-mistake-in-vnc-txt")
+    pi.message("pi3-mistake-in-vnc-txt", 'there is no setting "prot"')
     pi.say("ssh: off" in pi.log(), "key taken off the card: SSH is off")
 
 
-PARTS = {"start": (start, 6100), "pi4": (pi4, 6160), "server": (server, 6110), "cable": (cable, 6120), "settings": (settings, 6130),
+PARTS = {"start": (start, 6100), "pi4": (pi4, 6160), "wifi": (wifi, 6170), "server": (server, 6110), "cable": (cable, 6120), "settings": (settings, 6130),
          "own": (own, 6140), "mistake": (mistake, 6150)}
-SIDE_BY_SIDE = [["server"], ["settings", "own"], ["cable", "mistake"]]       # three Pis at a time, about equally long
+SIDE_BY_SIDE = [["wifi"], ["server"], ["settings", "own"], ["cable", "mistake"]]       # four Pis at a time, about equally long
 
 
 def part(name):

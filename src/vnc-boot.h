@@ -1,4 +1,4 @@
-// vnc-boot: the one program a Pi with this image runs. It finds a VNC server over Ethernet and shows it on the whole screen.
+// vnc-boot: the one program a Pi with this image runs. It finds a VNC server on the network and shows it on the whole screen.
 #pragma once
 #include <poll.h>
 #include <stdbool.h>
@@ -18,6 +18,7 @@ struct config {
     bool view_only, stats;
     char user[64], password[64];
     char address[64], gateway[64], dns[128];
+    char wifi[33], wifi_password[65], wifi_country[3];   // no name: only the cable
     char resolution[16];
     char keyboard[64];
     char start[256];
@@ -29,15 +30,23 @@ void config_read(struct config *c, const char *path);
 
 int setup(const struct config *c);
 
-// ---- net.c: the cable and our address
+// ---- wifi.c: the wireless network, as root
+
+#define WIFI_SETTINGS "/run/vnc-boot/wifi.conf"
+#define WIFI_STATE "/run/vnc-boot/wifi"
+int wifi(void);
+
+// ---- net.c: the cable or the Wi-Fi, and our address
 
 struct net {
     bool wired;                // there is a wired network card
-    bool cable;                // ... and a cable with something at the other end
+    bool cable;                // ... and a cable with something at the other end; or a Wi-Fi that we are in
+    bool wifi, radio;          // it is the Wi-Fi card we use; there is one at all
     int index;                 // of the card, for multicast
     char card[16], address[46];
 };
 void net_state(struct net *n);
+bool net_still_ours(int sock);                                 // does this Pi still have the address that this connection began with?
 
 // ---- find.c: VNC servers that announce themselves (mDNS, "_rfb._tcp")
 

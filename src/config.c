@@ -2,6 +2,7 @@
 // else that makes no sense is an error with a line number, and the Pi shows it instead of guessing.
 #include "vnc-boot.h"
 #include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -58,7 +59,9 @@ static bool set(struct config *c, int line, const char *name, const char *value)
         { "password", c->password, sizeof c->password },       { "address", c->address, sizeof c->address },
         { "gateway", c->gateway, sizeof c->gateway },          { "dns", c->dns, sizeof c->dns },
         { "resolution", c->resolution, sizeof c->resolution }, { "keyboard", c->keyboard, sizeof c->keyboard },
-        { "start", c->start, sizeof c->start },
+        { "start", c->start, sizeof c->start },                { "wifi", c->wifi, sizeof c->wifi },
+        { "wifi_password", c->wifi_password, sizeof c->wifi_password },
+        { "wifi_country", c->wifi_country, sizeof c->wifi_country },
     };
     long n;
     int w, h;
@@ -82,6 +85,15 @@ static bool set(struct config *c, int line, const char *name, const char *value)
         if (!*value) return true;                              // left empty: the default stays
         if (strlen(value) >= texts[i].size) return wrong(c, line, "%s is too long", name), false;
         strcpy(texts[i].to, value);
+        if (texts[i].to == c->wifi_password && (n = strlen(value)) != 64 && n < 8)
+            return wrong(c, line, "a Wi-Fi password has 8 to 63 characters"), false;
+        if (texts[i].to == c->wifi_password && n == 64 && strspn(value, "0123456789abcdefABCDEF") != 64)
+            return wrong(c, line, "a Wi-Fi password has 8 to 63 characters"), false;
+        if (texts[i].to == c->wifi_country) {
+            for (char *p = c->wifi_country; *p; p++) *p = toupper((unsigned char)*p);
+            if (strlen(value) != 2 || strspn(c->wifi_country, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != 2)
+                return wrong(c, line, "wifi_country is two letters, like TH or DE"), false;
+        }
         if (texts[i].to == c->address && strcasecmp(value, "dhcp") && !is_network(value))
             return wrong(c, line, "address is dhcp, or like 192.0.2.10/24"), false;
         if (texts[i].to == c->gateway && !is_address(value))
@@ -129,6 +141,8 @@ void config_read(struct config *c, const char *path)
         if (number(colon + 1, 1, 65535, &port)) c->port = port;
         else wrong(c, 0, "vnc.txt: server is a name or an address, like 192.0.2.20 or 192.0.2.20:5901");
     }
+    if (*c->wifi && !*c->wifi_country)
+        wrong(c, 0, "vnc.txt: wifi needs wifi_country too, like TH: each country has its own radio rules");
     if (*c->gateway && !strcasecmp(c->address, "dhcp"))
         wrong(c, 0, "vnc.txt: gateway needs a fixed address, but address is dhcp");
 }
