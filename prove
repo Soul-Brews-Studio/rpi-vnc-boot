@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Repeats the tests of the README on new SD cards and writes what happened to proof/. Takes about 6 minutes and 8 GB of memory.
+"""Tries every case on new SD cards and writes what happened to .work/proof/. Takes about 6 minutes and 8 GB of memory.
 
   ./prove            everything: first the start times with one Pi alone (a Pi 3, then a Pi 4), then the other cases, four Pis side by side
   ./prove start | pi4 | wifi | server | cable | settings | own | mistake      only these parts
 
-It ends with 0 only if every line of proof/results.txt says ok.
+It ends with 0 only if every line of results.txt says ok. The page "What was tested" in the wiki shows the last complete run.
 """
 import json, os, pathlib, re, shutil, subprocess, sys, threading, time, traceback
 
 LAB = pathlib.Path(__file__).resolve().parent
-PROOF, RUNS = LAB / "proof", pathlib.Path(os.environ.get("RPI_VNC_WORK", LAB / ".work")) / "runs"
+WORK = pathlib.Path(os.environ.get("RPI_VNC_WORK", LAB / ".work"))
+PROOF, RUNS = WORK / "proof", WORK / "runs"
 results, printing = {}, threading.Lock()
 
 
