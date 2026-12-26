@@ -60,7 +60,7 @@ rm:
 test:
     ./build test
 
-# every case in the README again, on new cards; writes proof/ (or only some parts: just prove pi4 wifi)
+# every case again, on new cards; writes .work/proof/ (or only some parts: just prove pi4 wifi)
 prove *parts:
     ./prove "$@"
 

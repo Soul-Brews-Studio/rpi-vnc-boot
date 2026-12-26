@@ -4,7 +4,7 @@
   run up                   new SD card, power on; ends when the picture is on the Pi's screen
   run up pi4               the same on an emulated Raspberry Pi 4 Model B
   run up pi4 wifi          the same without a cable: the Pi joins a Wi-Fi over a simulated radio (also on the Pi 3)
-  run up virt              the same on QEMU's general arm64 machine (another kernel; see README)
+  run up virt              the same on QEMU's general arm64 machine (another kernel; the wiki says why)
   run up log               with the messages of the start on the Pi's screen, until the picture comes
   run new [pi4 | virt] [wifi]      new SD card, but no power yet: time for "set", "key" and "cable out"
   run new [virt] --only LOGIN      the same, but nobody except this Tailscale login can open its screen (run view, or run view --window)
