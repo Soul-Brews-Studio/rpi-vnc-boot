@@ -1,0 +1,32 @@
+[Unit]
+Description=The screen of another computer (VNC)
+# As early as it can. It waits by itself for the monitor, the keyboard and the network.
+DefaultDependencies=no
+RequiresMountsFor=/boot/firmware
+After=systemd-udevd.service
+Before=shutdown.target
+Conflicts=shutdown.target getty@tty1.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/opt/vnc-boot/vnc-boot start
+Restart=always
+RestartSec=1
+
+# It reads data from the network, so it gets no rights but the monitor and the input devices
+DynamicUser=yes
+SupplementaryGroups=video input tty
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+# The text console on this screen is ours
+TTYPath=/dev/tty1
+StandardInput=tty-force
+StandardOutput=journal
+StandardError=journal
+TTYReset=yes
+
+[Install]
+WantedBy=multi-user.target

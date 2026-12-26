@@ -1,0 +1,195 @@
+e2fsck 1.47.2 (1-Jan-2025)
+rootfs: clean, 73751/157440 files, 516391/628736 blocks
+[!p]104[?7h[   25.960901] systemd-modules-load[251]: Inserted module 'zram'
+[   25.987855] systemd[1]: Starting systemd-journal-flush.service - Flush Journal to Persistent Storage...
+[   26.138831] systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+[   26.307659] systemd[1]: Finished systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully.
+[   26.379427] systemd[1]: Finished systemd-journal-flush.service - Flush Journal to Persistent Storage.
+[   26.497637] systemd[1]: systemd-sysusers.service - Create System Users skipped, no trigger condition checks were met.
+[   26.706739] systemd[1]: Starting systemd-timesyncd.service - Network Time Synchronization...
+[   26.916160] systemd[1]: Starting systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev...
+[   27.145587] systemd-growfs[263]: Successfully resized "/" to 7.4G bytes.
+[   27.195725] systemd[1]: Finished systemd-growfs-root.service - Grow Root File System.
+[   27.235012] systemd[1]: Starting rpi-resize.service - Grow and trim root filesystem on first boot...
+[   27.337784] systemd[1]: Finished systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+[   27.356350] systemd[1]: Reached target local-fs-pre.target - Preparation for Local File Systems.
+[   27.395551] systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+[   27.687682] systemd[1]: Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+[   27.786416] systemctl[301]: Removed '/etc/systemd/system/sysinit.target.wants/rpi-resize.service'.
+[   27.805768] systemd[1]: Started systemd-timesyncd.service - Network Time Synchronization.
+[   27.825187] systemd[1]: Reload requested from client PID 301 ('systemctl') (unit rpi-resize.service)...
+[   27.855814] systemd[1]: Reloading...
+[   27.864281] systemd-udevd[300]: Using default interface naming scheme 'v257'.
+[   28.041099] systemd-timesyncd[290]: Network configuration changed, trying to establish connection.
+[   28.200346] systemd-udevd[300]: /usr/lib/udev/rules.d/90-alsa-restore.rules:18 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   28.202992] systemd-udevd[300]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:18 The line has no effect any more, dropping.
+[   28.217735] systemd-udevd[300]: /usr/lib/udev/rules.d/90-alsa-restore.rules:22 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   28.222027] systemd-udevd[300]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:22 The line has no effect any more, dropping.
+[   30.798323] mtp-probe[347]: checking bus 1, device 3: "/sys/devices/platform/soc/3f980000.usb/usb1/1-1/1-1.1"
+[   30.838107] mtp-probe[346]: checking bus 1, device 4: "/sys/devices/platform/soc/3f980000.usb/usb1/1-1/1-1.2"
+[   30.840114] mtp-probe[346]: bus: 1, device: 4 was not an MTP device
+[   30.843667] mtp-probe[347]: bus: 1, device: 3 was not an MTP device
+[   30.847380] mtp-probe[348]: checking bus 1, device 5: "/sys/devices/platform/soc/3f980000.usb/usb1/1-1/1-1.3"
+[   30.848687] mtp-probe[348]: bus: 1, device: 5 was not an MTP device
+[   31.966571] systemd[1]: Reloading finished in 4101 ms.
+[   32.023013] systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+[   32.118589] systemd[1]: Finished rpi-resize.service - Grow and trim root filesystem on first boot.
+[   32.444829] systemd[1]: Found device dev-disk-by\x2dpartuuid-9a89c6e8\x2d01.device - /dev/disk/by-partuuid/9a89c6e8-01.
+[   32.511870] systemd[1]: Reached target time-set.target - System Time Set.
+[   32.611608] systemd[1]: Mounting boot-firmware.mount - /boot/firmware...
+[   32.775903] systemd[1]: Mounted boot-firmware.mount - /boot/firmware.
+[   32.787977] systemd[1]: Reached target local-fs.target - Local File Systems.
+[   32.808809] systemd[1]: Listening on systemd-sysext.socket - System Extension Image Management.
+[   32.817982] systemd[1]: apparmor.service - Load AppArmor profiles skipped, unmet condition check ConditionSecurity=apparmor
+[   32.822632] systemd-timesyncd[290]: Network configuration changed, trying to establish connection.
+[   32.828595] systemd[1]: Starting systemd-binfmt.service - Set Up Additional Binary Formats...
+[   32.859764] systemd[1]: Starting systemd-tmpfiles-setup.service - Create System Files and Directories...
+[   32.888720] systemd[1]: Starting vnc-boot-net.service - Network over the cable, as vnc.txt says...
+[   33.063229] systemd[1]: proc-sys-fs-binfmt_misc.automount: Got automount request for /proc/sys/fs/binfmt_misc, triggered by 369 (systemd-binfmt)
+[   33.108848] systemd[1]: Mounting proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System...
+[   33.195999] systemd-tmpfiles[371]: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
+[   33.690084] systemd[1]: Mounted proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System.
+[   33.792801] systemd[1]: Finished systemd-binfmt.service - Set Up Additional Binary Formats.
+[   34.011583] systemd-timesyncd[290]: Network configuration changed, trying to establish connection.
+[   34.083842] systemd-timesyncd[290]: Network configuration changed, trying to establish connection.
+[   34.086257] systemd-timesyncd[290]: Network configuration changed, trying to establish connection.
+[   34.374275] systemd[1]: Finished systemd-tmpfiles-setup.service - Create System Files and Directories.
+[   34.508221] systemd[1]: ldconfig.service - Rebuild Dynamic Linker Cache skipped, no trigger condition checks were met.
+[   34.574774] systemd[1]: Starting systemd-firstboot.service - First Boot Wizard...
+[   34.576769] systemd[1]: systemd-journal-catalog-update.service - Rebuild Journal Catalog skipped, unmet condition check ConditionNeedsUpdate=/var
+[   34.578045] systemd[1]: systemd-update-done.service - Update is Completed skipped, no trigger condition checks were met.
+[   35.150612] systemd[1]: Started vnc-boot.service - The screen of another computer (VNC).
+[   35.397082] vnc-boot[372]: [   35.4] network: fixed address 10.0.2.77/24
+[   35.939469] systemd[1]: Finished systemd-firstboot.service - First Boot Wizard.
+[   36.044689] systemd[1]: Reached target first-boot-complete.target - First Boot Complete.
+[   36.194756] systemd[1]: Reached target sysinit.target - System Initialization.
+[   36.200975] systemd[1]: fstrim.timer: Refusing to start, unit fstrim.service to trigger not loaded.
+[   36.202351] systemd[1]: Failed to start fstrim.timer - Discard unused filesystem blocks once a week.
+[   36.203501] systemd[1]: Started logrotate.timer - Daily rotation of log files.
+[   36.208561] systemd[1]: Started systemd-tmpfiles-clean.timer - Daily Cleanup of Temporary Directories.
+[   36.227221] systemd[1]: Reached target timers.target - Timer Units.
+[   36.229728] systemd[1]: Listening on avahi-daemon.socket - Avahi mDNS/DNS-SD Stack Activation Socket.
+[   36.263262] systemd[1]: Listening on dbus.socket - D-Bus System Message Bus Socket.
+[   36.367360] systemd[1]: Listening on sshd-unix-local.socket - OpenSSH Server Socket (systemd-ssh-generator, AF_UNIX Local).
+[   36.402640] systemd[1]: Listening on systemd-hostnamed.socket - Hostname Service Socket.
+[   36.404980] systemd[1]: Reached target sockets.target - Socket Units.
+[   36.411738] systemd[1]: Starting systemd-machine-id-commit.service - Save Transient machine-id to Disk...
+[   36.417774] systemd[1]: systemd-pcrphase-sysinit.service - TPM PCR Barrier (Initialization) skipped, unmet condition check ConditionSecurity=measured-uki
+[   36.456167] systemd[1]: Reached target basic.target - Basic System.
+[   36.474157] systemd[1]: System is tainted: unmerged-bin
+[   36.551268] systemd[1]: Starting avahi-daemon.service - Avahi mDNS/DNS-SD Stack...
+[   36.592582] systemd[1]: Starting dbus.service - D-Bus System Message Bus...
+[   36.600913] systemd[1]: getty-static.service - getty on tty2-tty6 if dbus and logind are not available skipped, unmet condition check ConditionPathExists=!/usr/bin/dbus-daemon
+[   36.603659] systemd[1]: Reached target getty.target - Login Prompts.
+[   36.853013] systemd[1]: Starting systemd-logind.service - User Login Management...
+[   36.904620] systemd[1]: systemd-pcrphase.service - TPM PCR Barrier (User) skipped, unmet condition check ConditionSecurity=measured-uki
+[   37.138648] systemd[1]: Listening on systemd-rfkill.socket - Load/Save RF Kill Switch Status /dev/rfkill Watch.
+[   37.376712] systemd[1]: etc-machine\x2did.mount: Deactivated successfully.
+[   37.445016] vnc-boot[396]: [   37.4] network: eth0, cable out, address none
+[   37.555813] avahi-daemon[408]: Found user 'avahi' (UID 101) and group 'avahi' (GID 104).
+[   37.587633] avahi-daemon[408]: Successfully dropped root privileges.
+[   37.603843] systemd[1]: Finished systemd-machine-id-commit.service - Save Transient machine-id to Disk.
+[   37.606509] vnc-boot[396]: [   37.5] monitor: BCM2708 FB (framebuffer), 1280x720, 32 bits
+[   37.609789] vnc-boot[396]: [   37.5] input: QEMU QEMU USB Keyboard
+[   37.614064] avahi-daemon[408]: avahi-daemon 0.8 starting up.
+[   37.662160] vnc-boot[396]: [   37.7] input: QEMU QEMU USB Tablet (points at a place)
+[   37.755607] systemd[1]: Started dbus.service - D-Bus System Message Bus.
+[   37.904934] systemd[1]: Started avahi-daemon.service - Avahi mDNS/DNS-SD Stack.
+[   37.913513] avahi-daemon[408]: Successfully called chroot().
+[   37.930579] avahi-daemon[408]: Successfully dropped remaining capabilities.
+[   37.935103] avahi-daemon[408]: No service file found in /etc/avahi/services.
+[   37.946477] avahi-daemon[408]: Joining mDNS multicast group on interface lo.IPv6 with address ::1.
+[   37.949590] avahi-daemon[408]: New relevant interface lo.IPv6 for mDNS.
+[   37.951917] avahi-daemon[408]: Joining mDNS multicast group on interface lo.IPv4 with address 127.0.0.1.
+[   37.954003] avahi-daemon[408]: New relevant interface lo.IPv4 for mDNS.
+[   37.958901] avahi-daemon[408]: Network interface enumeration completed.
+[   37.960763] avahi-daemon[408]: Registering new address record for ::1 on lo.*.
+[   37.963135] avahi-daemon[408]: Registering new address record for 127.0.0.1 on lo.IPv4.
+[   38.233875] systemd-logind[413]: Watching system buttons on /dev/input/event0 (QEMU QEMU USB Keyboard)
+[   38.237599] systemd-logind[413]: New seat seat0.
+[   38.247629] systemd[1]: Started systemd-logind.service - User Login Management.
+[   38.826208] avahi-daemon[408]: Server startup complete. Host name is raspberrypi.local. Local service cookie is 1194442696.
+[   39.611843] vnc-boot[400]: ssh-keygen: generating new host keys: RSA ECDSA ED25519
+[   39.615557] vnc-boot[372]: [   39.6] ssh: on, for root with 1 key and no password
+[   39.714857] systemd[1]: Starting sshd-keygen.service - Generate sshd host keys on first boot...
+[   39.826123] systemd[1]: Started vnc-boot-net.service - Network over the cable, as vnc.txt says.
+[   39.838082] systemd[1]: Reached target network.target - Network.
+[   39.856569] systemd[1]: Starting systemd-user-sessions.service - Permit User Sessions...
+[   39.980960] systemd[1]: Finished sshd-keygen.service - Generate sshd host keys on first boot.
+[   40.083694] dhcpcd[431]: dhcpcd-10.1.0 starting
+[   40.090307] systemd[1]: Starting ssh.service - OpenBSD Secure Shell server...
+[   40.092888] dhcpcd[431]: dhcpcd-10.1.0 starting
+[   40.117491] systemd[1]: Finished systemd-user-sessions.service - Permit User Sessions.
+[   40.122565] dhcpcd[435]: dev: loaded udev
+[   40.124469] dhcpcd[435]: dev: loaded udev
+[   40.135546] systemd[1]: Reached target multi-user.target - Multi-User System.
+[   41.254347] sshd[444]: Server listening on 0.0.0.0 port 22.
+[   41.255955] sshd[444]: Server listening on :: port 22.
+[   41.265223] systemd[1]: Started ssh.service - OpenBSD Secure Shell server.
+[   41.270289] systemd[1]: Startup finished in 12.446s (kernel) + 28.822s (userspace) = 41.268s.
+[   41.405718] dhcpcd[435]: no interfaces have a carrier
+[   41.408207] dhcpcd[435]: [0;1;38:5:185mno interfaces have a carrier
+[   41.413364] dhcpcd[435]: eth0: waiting for carrier
+[   41.414716] dhcpcd[435]: eth0: carrier acquired
+[   41.415724] dhcpcd[435]: eth0: waiting for carrier
+[   41.416892] dhcpcd[435]: eth0: carrier acquired
+[   41.433818] dhcpcd[435]: DUID 00:01:00:01:32:bf:58:ad:00:00:5e:00:53:01
+[   41.435227] dhcpcd[435]: eth0: IAID 5e:00:53:01
+[   41.436583] dhcpcd[435]: eth0: using static address 10.0.2.77/24
+[   41.438012] dhcpcd[435]: DUID 00:01:00:01:32:bf:58:ad:00:00:5e:00:53:01
+[   41.439489] dhcpcd[435]: eth0: IAID 5e:00:53:01
+[   41.440838] dhcpcd[435]: eth0: using static address 10.0.2.77/24
+[   41.444594] avahi-daemon[408]: Joining mDNS multicast group on interface eth0.IPv4 with address 10.0.2.77.
+[   41.446544] dhcpcd[435]: eth0: adding route to 10.0.2.0/24
+[   41.448358] avahi-daemon[408]: New relevant interface eth0.IPv4 for mDNS.
+[   41.449979] avahi-daemon[408]: Registering new address record for 10.0.2.77 on eth0.IPv4.
+[   41.451315] dhcpcd[435]: eth0: adding route to 10.0.2.0/24
+[   41.955721] vnc-boot[396]: [   42.0] network: eth0, cable in, address 10.0.2.77
+[   42.309587] vnc-boot[396]: [   42.3] connected to 10.0.2.2:5900, "Test picture", view only
+[   42.489526] vnc-boot[396]: [   42.5] PICTURE on the screen: 10.0.2.2:5900, "Test picture", 1280x720 shown as 1280x720
+[   42.917026] avahi-daemon[408]: Joining mDNS multicast group on interface eth0.IPv6 with address fe80::200:5eff:fe00:5301.
+[   42.918543] avahi-daemon[408]: New relevant interface eth0.IPv6 for mDNS.
+[   42.919486] avahi-daemon[408]: Registering new address record for fe80::200:5eff:fe00:5301 on eth0.*.
+[   51.000625] sshd-session[466]: Accepted publickey for root from 10.0.2.2 port 46738 ssh2: ED25519 SHA256:Nwl5cyAONVJrYy/766Zk7HGSrqcONWZuI7rDuMe2pUw
+[   51.079557] sshd-session[466]: pam_unix(sshd:session): session opened for user root(uid=0) by root(uid=0)
+[   51.293631] systemd[1]: Created slice user-0.slice - User Slice of UID 0.
+[   51.302911] systemd[1]: Starting user-runtime-dir@0.service - User Runtime Directory /run/user/0...
+[   51.364732] systemd-logind[413]: New session 1 of user root.
+[   51.439798] systemd[1]: Finished user-runtime-dir@0.service - User Runtime Directory /run/user/0.
+[   51.461621] systemd[1]: Starting user@0.service - User Manager for UID 0...
+[   51.577686] (systemd)[471]: pam_unix(systemd-user:session): session opened for user root(uid=0) by root(uid=0)
+[   51.596966] systemd-logind[413]: New session 2 of user root.
+[   53.410536] systemd[471]: Queued start job for default target default.target.
+[   53.441617] systemd[471]: Created slice app.slice - User Application Slice.
+[   53.443092] systemd[471]: Reached target paths.target - Paths.
+[   53.443936] systemd[471]: Reached target timers.target - Timers.
+[   53.450930] systemd[471]: Starting dbus.socket - D-Bus User Message Bus Socket...
+[   53.452512] systemd[471]: Listening on dirmngr.socket - GnuPG network certificate management daemon.
+[   53.454511] systemd[471]: Listening on gpg-agent-browser.socket - GnuPG cryptographic agent and passphrase cache (access for web browsers).
+[   53.455824] systemd[471]: Listening on gpg-agent-extra.socket - GnuPG cryptographic agent and passphrase cache (restricted).
+[   53.462695] systemd[471]: Starting gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation)...
+[   53.472684] systemd[471]: Starting gpg-agent.socket - GnuPG cryptographic agent and passphrase cache...
+[   53.475147] systemd[471]: Listening on keyboxd.socket - GnuPG public key management service.
+[   53.493885] systemd[471]: Starting ssh-agent.socket - OpenSSH Agent socket...
+[   53.853128] systemd[471]: Listening on dbus.socket - D-Bus User Message Bus Socket.
+[   53.907027] systemd[471]: Listening on gpg-agent.socket - GnuPG cryptographic agent and passphrase cache.
+[   53.922948] systemd[471]: Listening on ssh-agent.socket - OpenSSH Agent socket.
+[   53.936370] systemd[471]: Listening on gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation).
+[   53.938008] systemd[471]: Reached target sockets.target - Sockets.
+[   53.939243] systemd[471]: Reached target basic.target - Basic System.
+[   53.940776] systemd[471]: mpris-proxy.service - Bluetooth mpris proxy skipped, unmet condition check ConditionUser=!@system
+[   53.942042] systemd[471]: Reached target default.target - Main User Target.
+[   53.943192] systemd[471]: Startup finished in 2.290s.
+[   53.945651] systemd[1]: Started user@0.service - User Manager for UID 0.
+[   53.991845] systemd[1]: Started session-1.scope - Session 1 of User root.
+[   54.669658] sshd-session[496]: Received disconnect from 10.0.2.2 port 46738:11: disconnected by user
+[   54.673198] sshd-session[496]: Disconnected from user root 10.0.2.2 port 46738
+[   55.312798] sshd-session[466]: pam_unix(sshd:session): session closed for user root
+[   55.352757] systemd[1]: session-1.scope: Deactivated successfully.
+[   55.356653] sshd-session[503]: Accepted publickey for root from 10.0.2.2 port 46754 ssh2: ED25519 SHA256:Nwl5cyAONVJrYy/766Zk7HGSrqcONWZuI7rDuMe2pUw
+[   55.391474] systemd-logind[413]: Session 1 logged out. Waiting for processes to exit.
+[   55.393215] sshd-session[503]: pam_unix(sshd:session): session opened for user root(uid=0) by root(uid=0)
+[   55.394631] systemd-logind[413]: Removed session 1.
+[   55.395696] systemd-logind[413]: New session 3 of user root.
+[   55.396811] systemd[1]: Started session-3.scope - Session 3 of User root.
+[   55.824862] sshd-session[511]: Received disconnect from 10.0.2.2 port 46754:11: disconnected by us

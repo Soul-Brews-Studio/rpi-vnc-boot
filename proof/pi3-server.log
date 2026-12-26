@@ -1,0 +1,177 @@
+e2fsck 1.47.2 (1-Jan-2025)
+rootfs: clean, 73751/157440 files, 516391/628736 blocks
+[!p]104[?7h[   25.533747] systemd-modules-load[249]: Inserted module 'zram'
+[   25.543850] systemd[1]: Starting systemd-journal-flush.service - Flush Journal to Persistent Storage...
+[   25.650399] systemd[1]: Finished systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully.
+[   25.789837] systemd[1]: Finished systemd-random-seed.service - Load/Save OS Random Seed.
+[   26.282627] systemd[1]: Finished systemd-journal-flush.service - Flush Journal to Persistent Storage.
+[   26.441163] systemd[1]: systemd-sysusers.service - Create System Users skipped, no trigger condition checks were met.
+[   26.497674] systemd[1]: Starting systemd-timesyncd.service - Network Time Synchronization...
+[   26.552787] systemd[1]: Starting systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev...
+[   27.143630] systemd-growfs[265]: Successfully resized "/" to 7.4G bytes.
+[   27.229027] systemd[1]: Finished systemd-growfs-root.service - Grow Root File System.
+[   27.268873] systemd[1]: Starting rpi-resize.service - Grow and trim root filesystem on first boot...
+[   27.379873] systemd[1]: Finished systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+[   27.404996] systemd[1]: Reached target local-fs-pre.target - Preparation for Local File Systems.
+[   27.422849] systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+[   27.741849] systemctl[297]: Removed '/etc/systemd/system/sysinit.target.wants/rpi-resize.service'.
+[   27.743603] systemd[1]: Started systemd-timesyncd.service - Network Time Synchronization.
+[   27.785053] systemd[1]: Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+[   27.793546] systemd[1]: Reload requested from client PID 297 ('systemctl') (unit rpi-resize.service)...
+[   27.795809] systemd[1]: Reloading...
+[   27.877546] systemd-udevd[299]: Using default interface naming scheme 'v257'.
+[   28.043811] systemd-timesyncd[289]: Network configuration changed, trying to establish connection.
+[   28.231954] systemd-udevd[299]: /usr/lib/udev/rules.d/90-alsa-restore.rules:18 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   28.240366] systemd-udevd[299]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:18 The line has no effect any more, dropping.
+[   28.245920] systemd-udevd[299]: /usr/lib/udev/rules.d/90-alsa-restore.rules:22 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   28.250037] systemd-udevd[299]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:22 The line has no effect any more, dropping.
+[   30.847007] mtp-probe[347]: checking bus 1, device 5: "/sys/devices/platform/soc/3f980000.usb/usb1/1-1/1-1.3"
+[   30.853425] mtp-probe[346]: checking bus 1, device 4: "/sys/devices/platform/soc/3f980000.usb/usb1/1-1/1-1.2"
+[   30.861374] mtp-probe[345]: checking bus 1, device 3: "/sys/devices/platform/soc/3f980000.usb/usb1/1-1/1-1.1"
+[   30.866729] mtp-probe[347]: bus: 1, device: 5 was not an MTP device
+[   30.898530] mtp-probe[346]: bus: 1, device: 4 was not an MTP device
+[   30.899988] mtp-probe[345]: bus: 1, device: 3 was not an MTP device
+[   32.223891] systemd[1]: Found device dev-disk-by\x2dpartuuid-0a15a3ac\x2d01.device - /dev/disk/by-partuuid/0a15a3ac-01.
+[   32.246333] systemd[1]: Reloading finished in 4445 ms.
+[   32.299047] systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+[   32.534495] systemd[1]: Finished rpi-resize.service - Grow and trim root filesystem on first boot.
+[   33.039281] systemd[1]: Reached target time-set.target - System Time Set.
+[   33.047990] systemd[1]: Mounting boot-firmware.mount - /boot/firmware...
+[   33.315044] systemd[1]: Mounted boot-firmware.mount - /boot/firmware.
+[   33.319828] systemd[1]: Reached target local-fs.target - Local File Systems.
+[   33.332702] systemd[1]: Listening on systemd-sysext.socket - System Extension Image Management.
+[   33.346309] systemd-timesyncd[289]: Network configuration changed, trying to establish connection.
+[   33.349603] systemd[1]: apparmor.service - Load AppArmor profiles skipped, unmet condition check ConditionSecurity=apparmor
+[   33.370968] systemd[1]: Starting systemd-binfmt.service - Set Up Additional Binary Formats...
+[   33.393982] systemd[1]: Starting systemd-tmpfiles-setup.service - Create System Files and Directories...
+[   33.438028] systemd[1]: Starting vnc-boot-net.service - Network over the cable, as vnc.txt says...
+[   33.504204] systemd[1]: proc-sys-fs-binfmt_misc.automount: Got automount request for /proc/sys/fs/binfmt_misc, triggered by 386 (systemd-binfmt)
+[   33.548195] systemd[1]: Mounting proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System...
+[   33.952697] systemd-tmpfiles[387]: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
+[   34.281714] systemd[1]: Mounted proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System.
+[   34.584367] systemd[1]: Finished systemd-binfmt.service - Set Up Additional Binary Formats.
+[   35.494861] systemd[1]: Listening on systemd-rfkill.socket - Load/Save RF Kill Switch Status /dev/rfkill Watch.
+[   35.566089] systemd-timesyncd[289]: Network configuration changed, trying to establish connection.
+[   35.571978] systemd-timesyncd[289]: Network configuration changed, trying to establish connection.
+[   35.742255] vnc-boot[388]: [   35.7] network: address from DHCP
+[   35.744359] vnc-boot[388]: [   35.7] ssh: off, there is no authorized_keys file on the boot partition
+[   35.848334] systemd[1]: Started vnc-boot-net.service - Network over the cable, as vnc.txt says.
+[   35.850513] systemd[1]: Finished systemd-tmpfiles-setup.service - Create System Files and Directories.
+[   35.871170] systemd[1]: Reached target network.target - Network.
+[   35.873769] systemd[1]: ldconfig.service - Rebuild Dynamic Linker Cache skipped, no trigger condition checks were met.
+[   35.892445] systemd[1]: Starting systemd-firstboot.service - First Boot Wizard...
+[   35.895128] systemd[1]: systemd-journal-catalog-update.service - Rebuild Journal Catalog skipped, unmet condition check ConditionNeedsUpdate=/var
+[   35.897652] systemd[1]: systemd-update-done.service - Update is Completed skipped, no trigger condition checks were met.
+[   35.924951] systemd[1]: Started vnc-boot.service - The screen of another computer (VNC).
+[   36.643163] dhcpcd[405]: dhcpcd-10.1.0 starting
+[   36.651839] systemd[1]: Finished systemd-firstboot.service - First Boot Wizard.
+[   36.664923] systemd[1]: Reached target first-boot-complete.target - First Boot Complete.
+[   36.666554] systemd[1]: Reached target sysinit.target - System Initialization.
+[   36.670774] dhcpcd[410]: dev: loaded udev
+[   36.672847] dhcpcd[410]: dev: loaded udev
+[   36.673946] systemd[1]: fstrim.timer: Refusing to start, unit fstrim.service to trigger not loaded.
+[   36.674992] systemd[1]: Failed to start fstrim.timer - Discard unused filesystem blocks once a week.
+[   36.676233] systemd[1]: Started logrotate.timer - Daily rotation of log files.
+[   36.677349] systemd[1]: Started systemd-tmpfiles-clean.timer - Daily Cleanup of Temporary Directories.
+[   36.678312] systemd[1]: Reached target timers.target - Timer Units.
+[   36.679388] systemd[1]: Listening on avahi-daemon.socket - Avahi mDNS/DNS-SD Stack Activation Socket.
+[   36.680841] systemd[1]: Listening on dbus.socket - D-Bus System Message Bus Socket.
+[   36.722963] systemd[1]: Listening on sshd-unix-local.socket - OpenSSH Server Socket (systemd-ssh-generator, AF_UNIX Local).
+[   36.726894] systemd[1]: Listening on systemd-hostnamed.socket - Hostname Service Socket.
+[   36.731458] systemd[1]: Reached target sockets.target - Socket Units.
+[   36.741634] systemd[1]: Starting systemd-machine-id-commit.service - Save Transient machine-id to Disk...
+[   36.747154] systemd[1]: systemd-pcrphase-sysinit.service - TPM PCR Barrier (Initialization) skipped, unmet condition check ConditionSecurity=measured-uki
+[   36.804612] systemd[1]: Reached target basic.target - Basic System.
+[   36.841396] systemd[1]: System is tainted: unmerged-bin
+[   36.923737] systemd[1]: Starting avahi-daemon.service - Avahi mDNS/DNS-SD Stack...
+[   36.968302] systemd[1]: Starting dbus.service - D-Bus System Message Bus...
+[   36.992283] systemd[1]: getty-static.service - getty on tty2-tty6 if dbus and logind are not available skipped, unmet condition check ConditionPathExists=!/usr/bin/dbus-daemon
+[   36.999465] systemd[1]: Reached target getty.target - Login Prompts.
+[   37.336233] systemd[1]: Starting systemd-logind.service - User Login Management...
+[   37.337778] systemd[1]: systemd-pcrphase.service - TPM PCR Barrier (User) skipped, unmet condition check ConditionSecurity=measured-uki
+[   37.372897] vnc-boot[408]: [   37.4] network: eth0, cable out, address none
+[   37.376742] systemd[1]: Starting systemd-user-sessions.service - Permit User Sessions...
+[   37.486766] vnc-boot[408]: [   37.5] monitor: BCM2708 FB (framebuffer), 1280x720, 32 bits
+[   37.517541] vnc-boot[408]: [   37.5] input: QEMU QEMU USB Keyboard
+[   37.645408] systemd[1]: etc-machine\x2did.mount: Deactivated successfully.
+[   37.722871] vnc-boot[408]: [   37.7] input: QEMU QEMU USB Tablet (points at a place)
+[   37.767647] systemd[1]: Finished systemd-machine-id-commit.service - Save Transient machine-id to Disk.
+[   37.926899] avahi-daemon[415]: Found user 'avahi' (UID 101) and group 'avahi' (GID 104).
+[   37.952730] avahi-daemon[415]: Successfully dropped root privileges.
+[   37.961925] avahi-daemon[415]: avahi-daemon 0.8 starting up.
+[   38.034632] systemd[1]: Finished systemd-user-sessions.service - Permit User Sessions.
+[   38.188903] systemd[1]: Started dbus.service - D-Bus System Message Bus.
+[   38.341952] systemd[1]: Started avahi-daemon.service - Avahi mDNS/DNS-SD Stack.
+[   38.343803] avahi-daemon[415]: Successfully called chroot().
+[   38.349044] avahi-daemon[415]: Successfully dropped remaining capabilities.
+[   38.350552] avahi-daemon[415]: No service file found in /etc/avahi/services.
+[   38.361056] avahi-daemon[415]: Joining mDNS multicast group on interface lo.IPv6 with address ::1.
+[   38.363878] avahi-daemon[415]: New relevant interface lo.IPv6 for mDNS.
+[   38.370825] avahi-daemon[415]: Joining mDNS multicast group on interface lo.IPv4 with address 127.0.0.1.
+[   38.378028] avahi-daemon[415]: New relevant interface lo.IPv4 for mDNS.
+[   38.382102] avahi-daemon[415]: Network interface enumeration completed.
+[   38.387269] dhcpcd[410]: no interfaces have a carrier
+[   38.395683] avahi-daemon[415]: Registering new address record for ::1 on lo.*.
+[   38.397918] dhcpcd[410]: eth0: waiting for carrier
+[   38.398982] dhcpcd[410]: eth0: carrier acquired
+[   38.400334] avahi-daemon[415]: Registering new address record for 127.0.0.1 on lo.IPv4.
+[   38.401521] dhcpcd[410]: [0;1;38:5:185mno interfaces have a carrier
+[   38.402975] dhcpcd[410]: eth0: waiting for carrier
+[   38.403919] dhcpcd[410]: eth0: carrier acquired
+[   38.425611] dhcpcd[410]: DUID 00:01:00:01:32:bf:58:aa:00:00:5e:00:53:01
+[   38.435459] dhcpcd[410]: eth0: IAID 5e:00:53:01
+[   38.437168] dhcpcd[410]: eth0: soliciting a DHCP lease
+[   38.438234] dhcpcd[410]: DUID 00:01:00:01:32:bf:58:aa:00:00:5e:00:53:01
+[   38.454556] dhcpcd[410]: eth0: IAID 5e:00:53:01
+[   38.457164] dhcpcd[410]: eth0: soliciting a DHCP lease
+[   38.634687] systemd-logind[418]: Watching system buttons on /dev/input/event0 (QEMU QEMU USB Keyboard)
+[   38.641183] systemd-logind[418]: New seat seat0.
+[   38.671217] systemd[1]: Started systemd-logind.service - User Login Management.
+[   38.673195] systemd[1]: Reached target multi-user.target - Multi-User System.
+[   38.676841] systemd[1]: Startup finished in 12.153s (kernel) + 26.520s (userspace) = 38.674s.
+[   38.975279] vnc-boot[408]: [   39.0] network: eth0, cable in, address none
+[   39.150537] avahi-daemon[415]: Server startup complete. Host name is raspberrypi.local. Local service cookie is 3765949556.
+[   39.913797] avahi-daemon[415]: Joining mDNS multicast group on interface eth0.IPv6 with address fe80::200:5eff:fe00:5301.
+[   39.924503] avahi-daemon[415]: New relevant interface eth0.IPv6 for mDNS.
+[   39.927902] avahi-daemon[415]: Registering new address record for fe80::200:5eff:fe00:5301 on eth0.*.
+[   41.511274] dhcpcd[410]: eth0: offered 10.0.2.43 from 10.0.2.2
+[   41.513494] dhcpcd[410]: eth0: offered 10.0.2.43 from 10.0.2.2
+[   41.515864] dhcpcd[410]: eth0: leased 10.0.2.43 for 3600 seconds
+[   41.517180] dhcpcd[410]: eth0: leased 10.0.2.43 for 3600 seconds
+[   41.523396] avahi-daemon[415]: Joining mDNS multicast group on interface eth0.IPv4 with address 10.0.2.43.
+[   41.527931] avahi-daemon[415]: New relevant interface eth0.IPv4 for mDNS.
+[   41.532981] dhcpcd[410]: eth0: adding route to 10.0.2.0/24
+[   41.535953] dhcpcd[410]: eth0: adding default route via 10.0.2.2
+[   41.539590] avahi-daemon[415]: Registering new address record for 10.0.2.43 on eth0.IPv4.
+[   41.542909] dhcpcd[410]: eth0: adding route to 10.0.2.0/24
+[   41.546237] dhcpcd[410]: eth0: adding default route via 10.0.2.2
+[   42.058052] vnc-boot[408]: [   42.1] network: eth0, cable in, address 10.0.2.43
+[   42.505696] vnc-boot[408]: [   42.5] no picture: Test picture (10.0.2.2:5900): The computer is there, but no VNC server runs on it
+[   45.002388] vnc-boot[408]: [   45.0] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   45.159054] vnc-boot[408]: [   45.2] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720
+[   50.605577] vnc-boot[408]: [   50.6] connection to Test picture (10.0.2.2:5900) ended after 6 s: the server closed the connection
+[   52.046668] vnc-boot[408]: [   52.0] no picture: Test picture (10.0.2.2:5900): The computer is there, but no VNC server runs on it
+[   57.183143] vnc-boot[408]: [   57.2] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   57.219782] vnc-boot[408]: [   57.2] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720
+[   58.267339] vnc-boot[408]: [   58.3] connection to Test picture (10.0.2.2:5900) ended after 1 s: the server closed the connection
+[   59.717610] vnc-boot[408]: [   59.7] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   59.866581] vnc-boot[408]: [   59.9] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720
+[   72.883617] vnc-boot[408]: [   72.9] connection to Test picture (10.0.2.2:5900) ended after 13 s: the server stopped answering
+[   74.326736] vnc-boot[408]: [   74.3] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   74.473237] vnc-boot[408]: [   74.5] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720
+[   86.599124] vnc-boot[408]: [   86.6] connection to Test picture (10.0.2.2:5900) ended after 12 s: the server stopped answering
+[   88.043665] vnc-boot[408]: [   88.0] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   88.193765] vnc-boot[408]: [   88.2] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720
+[   88.474740] vnc-boot[408]: [   88.5] connection to Test picture (10.0.2.2:5900) ended after 0 s: the server closed the connection
+[   89.928467] vnc-boot[408]: [   89.9] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   90.198634] vnc-boot[408]: [   90.2] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1920x1080 shown as 1280x720
+[   91.420268] vnc-boot[408]: [   91.4] connection to Test picture (10.0.2.2:5900) ended after 1 s: the server closed the connection
+[   92.878163] vnc-boot[408]: [   92.9] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   93.016258] vnc-boot[408]: [   93.0] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 800x600 shown as 960x720
+[   94.391637] vnc-boot[408]: [   94.4] connection to Test picture (10.0.2.2:5900) ended after 2 s: the server closed the connection
+[   95.842828] vnc-boot[408]: [   95.8] connected to Test picture (10.0.2.2:5900), "Large screen"
+[  100.322071] vnc-boot[408]: [  100.3] connection to Test picture (10.0.2.2:5900) ended after 4 s: the server closed the connection
+[  101.986876] vnc-boot[408]: [  101.9] connected to Test picture (10.0.2.2:5900), "Large screen"
+[  109.449379] vnc-boot[408]: [  109.4] connection to Test picture (10.0.2.2:5900) ended after 8 s: the server closed the connection
+[  110.992281] vnc-boot[408]: [  111.0] connected to Test picture (10.0.2.2:5900), "Large screen"
+[  119.742274] vnc-boot[408]: [  119.7] PICTURE on the screen: Test picture (10.0.2.2:5900), "Large screen", 3840x2160 shown as 1280x720

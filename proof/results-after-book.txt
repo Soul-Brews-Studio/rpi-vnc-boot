@@ -1,0 +1,43 @@
+2026-12-26 13:10 +0700, 212 s
+from    https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-24/2026-12-24-raspios-trixie-arm64-lite.img.xz
+sha256  32c714792587ada27dc9fb56fce9fe6f5232705d2321635ee6866078427e8e34
+viewer  0f7542ba1feac569bb59927050a43a9ceeb07b1a29585e700f52b4e164eede13
+image   bc5ee27b71445282916bda7a993000b8472836510a541c8408e91b2089fcc4f7, 3120562176 bytes
+
+ok     start    image as built, nothing typed, first start of the card: remote picture 40.8 s after power-on, 39.4 s on the Pi's clock; 0 of 921600 pixels differ
+ok     start    second start: remote picture 36.4 s after power-on, 35.0 s on the Pi's clock; 0 of 921600 pixels differ
+ok     server   the screen says why there is no picture: proof/pi3-server-not-there.png
+ok     server   server not there when the Pi starts, comes later: picture back after 2.4 s; 0 of 921600 pixels differ
+ok     server   the remote picture changes: 0 of 921600 pixels differ
+ok     server   typed "Hello pi-7" on the Pi, the server got: Shift_L h e l l o space p i minus 7
+ok     server   the screen says why there is no picture: proof/pi3-server-down.png
+ok     server   server down for 6 s: picture back after 2.8 s; 0 of 921600 pixels differ
+ok     server   server restarts at once: picture back after 1.8 s; 0 of 921600 pixels differ
+ok     server   the screen says why there is no picture: proof/pi3-server-hangs.png
+ok     server   server hangs, and goes on later: picture back after 1.3 s; 0 of 921600 pixels differ
+ok     server   the screen says why there is no picture: proof/pi3-network-dead.png
+ok     server   network dead somewhere on the way, the Pi's own cable still in: picture back after 1.3 s; 0 of 921600 pixels differ
+ok     server   a remote screen of 1920x1080 is shown as 1280x720 on the 1280x720 monitor
+ok     server   a remote screen of 800x600 is shown as 960x720 on the 1280x720 monitor
+ok     server   a server hangs up in the middle of every first picture, nothing blinks: 433 looks at the screen in 8 s, 0 of them without the message
+ok     server   a remote screen of 3840x2160 in one large piece, as a Mac sends it, is shown as 1280x720; 0 of 921600 pixels differ by more than 2 of 255
+ok     cable    the screen says why there is no picture: proof/virt-no-cable.png
+ok     cable    no cable when the Pi starts, plugged in later: picture back after 4.4 s; 0 of 921600 pixels differ
+ok     cable    the display goes through a KMS driver: virtio_gpu (KMS), 1280x720 at 75 Hz, 32 bits
+ok     cable    --only: its login gets 200, another 403, none 403, its login from this computer 403; open ports: none
+ok     cable    the screen says why there is no picture: proof/virt-cable-out.png
+ok     cable    cable pulled out and put back: picture back after 0.6 s; 0 of 921600 pixels differ
+ok     cable    the remote screen becomes smaller, announced as QEMU does it: 0 of 921600 pixels differ; the connection broke 0 times
+ok     settings fixed address, fixed server, password over TLS, view only, SSH key on the card: remote picture 48.3 s after power-on, 46.6 s on the Pi's clock; 0 of 921600 pixels differ
+ok     settings the Pi has the fixed address 10.0.2.77
+ok     settings encrypted, says the server: SVeNCrypt: Client requests security type TLSVnc (258)
+ok     settings view_only = yes: typed "abc" on the Pi, the server got: nothing
+ok     settings Ctrl+Alt+S shows CPU, GPU and RAM, also with view_only: 41216 of 921600 pixels differ, the most by 255 of 255, in the area (912, 0, 1280, 112); pressed again: 0 of 921600 pixels differ
+ok     settings SSH with the key from the card: root active active
+ok     settings SSH takes no password: permitrootlogin without-password; passwordauthentication no; kbdinteractiveauthentication no
+ok     settings the viewer runs as the user 64928, not as root
+ok     own      server found by its name, address by DHCP, a command of our own: remote picture 53.2 s after power-on, 51.5 s on the Pi's clock; 0 of 921600 pixels differ
+ok     own      start = ...: it ran, and printed "a command of our own, run by 64928"
+ok     own      keyboard = us,th: the key A gives a, and after Alt+Shift: Alt_L ISO_Next_Group Thai_fofan
+ok     mistake  the screen says why there is no picture: proof/pi3-mistake-in-vnc-txt.png
+ok     mistake  key taken off the card: SSH is off

@@ -1,0 +1,22 @@
+# Services of Raspberry Pi OS that this image never starts (each becomes a link to /dev/null), and why.
+userconfig.service                  asks for a user name on the screen
+getty@tty1.service                  a login on the screen
+cloud-init-main.service             sets up accounts and network from other files; slow
+NetworkManager.service              dhcpcd does the one cable, and is there sooner
+NetworkManager-wait-online.service  "
+wpa_supplicant.service              Wi-Fi
+bluetooth.service                   not used
+sshswitch.service                   would allow SSH without a key
+regenerate_ssh_host_keys.service    "vnc-boot setup" makes them when SSH is on
+rpi-eeprom-update.service           nobody is there when a bootloader update goes wrong
+rpi-resize-swap-file.service        no swap: it would only wear out the SD card
+udisks2.service                     no USB disks
+cron.service                        nothing to run
+apt-daily.timer                     nobody is there to install updates; build a new image instead
+apt-daily-upgrade.timer             "
+man-db.timer                        no one reads manuals here
+dpkg-db-backup.timer                packages do not change
+e2scrub_all.timer                   for LVM
+e2scrub_reap.service                "
+keyboard-setup.service              the viewer has its own keyboard layout
+console-setup.service               the viewer has its own font

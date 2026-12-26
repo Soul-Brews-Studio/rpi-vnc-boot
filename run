@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""The image from ./build, in an emulated Raspberry Pi 3 (QEMU), with a test computer whose screen it finds and shows.
+
+  run up                   new SD card, power on; ends when the picture is on the Pi's screen
+  run up pi4               the same on an emulated Raspberry Pi 4 Model B
+  run up virt              the same on QEMU's general arm64 machine (another kernel; see README)
+  run up log               with the messages of the start on the Pi's screen, until the picture comes
+  run new [pi4 | virt]     new SD card, but no power yet: time for "set", "key" and "cable out"
+  run new [virt] --only LOGIN      the same, but nobody except this Tailscale login can open its screen (run view --tailnet or --window)
+  run ps                   what runs
+  run shot [FILE.png]      the Pi's screen, taken from QEMU's own display
+  run check                the same, compared with the test computer's own screen, pixel by pixel
+  run log [WORD]           the Pi's serial port
+  run view [--tailnet]     the Pi's screen in a browser, with keyboard and mouse
+  run view --window        the same in a window on this computer's desktop (needs remote-viewer; with --only also socat and sudo)
+  run server stop | start [WxH] | freeze | thaw
+  run server picture N | clock | desktop      what the test computer shows; desktop: windows to try keyboard and mouse in
+  run server size                             a screen that becomes smaller while it is shown, announced as QEMU does it
+  run server 4k | broken                      a large screen, sent as a Mac does; broken: hangs up in the middle of every first picture
+  run server real HOST [PORT]                 a real computer in its place (its password: run set)
+  run cable out | in       cut the network (on virt the Pi notices that the cable is out)
+  run power off | on [log] pull the plug; the card keeps what it has
+  run set "server = 10.0.2.2" ...   change vnc.txt on the card while the power is off, as a person does
+  run set -                the same, from standard input: a password does not show up in the list of processes
+  run key | nokey          put a new SSH key on the card while the power is off, or take it away
+  run ssh [COMMAND]        log in with that key
+  run type TEXT            on the keyboard of the Pi;   run press alt-shift   several keys at once
+  run rm                   stop everything, throw the card away
+
+It needs docker and Python on Linux, and runs in one container. Ports are on 127.0.0.1 only.
+RPI_VNC_NAME=other RPI_VNC_VIEW=6090 ./run ... is another Pi beside the first one.
+"""
+import json, os, pathlib, random, re, shutil, socket, subprocess, sys, time
+
+LAB = pathlib.Path(__file__).resolve().parent
+WORK = pathlib.Path(os.environ.get("RPI_VNC_WORK", LAB / ".work")).resolve()
+NAME = os.environ.get("RPI_VNC_NAME", "rpi-vnc-boot")
+RUN, IMAGE = WORK / "runs" / NAME, WORK / "out/rpi-vnc-boot.img"
+VIEW = int((RUN / "view").read_text() if (RUN / "view").exists() else os.environ.get("RPI_VNC_VIEW", 6080))       # web page on 127.0.0.1:VIEW, on the tailnet on VIEW + 1; plain VNC on VIEW + 2
+WEB = pathlib.Path(f"/run/user/{os.getuid()}") / NAME    # with --only: the socket of the web page, in a folder nobody else can open
+ME = f"{os.getuid()}:{os.getgid()}"
+PICTURE = re.compile(r"\[ *([\d.]+)\] PICTURE on the screen")
+
+
+def sh(*cmd, check=True, **kw):
+    r = subprocess.run([str(c) for c in cmd], text=True, capture_output=True, **kw)
+    if check and r.returncode:
+        sys.exit(f"failed: {' '.join(map(str, cmd))}\n{r.stdout}{r.stderr}".rstrip())
+    return r
+
+
+def inside(*cmd, user=ME, detach=False, check=True):
+    return sh("docker", "exec", *(["-d"] if detach else []), "-u", user, NAME, *cmd, check=check)
+
+
+def running():
+    return sh("docker", "inspect", "-f", "{{.State.Running}}", NAME, check=False).stdout.strip() == "true"
+
+
+def powered():
+    return running() and inside("pgrep", "-x", "qemu-system-aar", check=False).returncode == 0
+
+
+def serial():
+    f = RUN / "serial.log"
+    return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", f.read_text(errors="replace")) if f.exists() else ""
+
+
+def qmp(command, **arguments):
+    os.chdir(RUN)                                       # a socket's path has at most 107 characters
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(10)
+        for tries in range(50, -1, -1):                 # QEMU has just started: it may not listen yet
+            try:
+                s.connect("qmp.sock")
+                break
+            except (FileNotFoundError, ConnectionRefusedError):
+                if not tries:
+                    sys.exit("the Pi is off")
+                time.sleep(0.1)
+        f = s.makefile("rw")
+        f.readline()
+        for c in ({"execute": "qmp_capabilities"}, {"execute": command, "arguments": arguments}):
+            f.write(json.dumps(c) + "\n")
+            f.flush()
+            while "event" in (answer := json.loads(f.readline())):
+                pass
+            if "error" in answer:
+                sys.exit(f"QEMU: {answer['error']['desc']}")
+    return answer["return"]
+
+
+def wait_for(found, seconds, what):
+    end = time.time() + seconds
+    while time.time() < end:
+        if r := found():
+            return r
+        if not powered():
+            sys.exit(f"the Pi went off while waiting for {what}; see {RUN}/serial.log and qemu.log")
+        time.sleep(0.2)
+    sys.exit(f"no {what} after {seconds} s; see: run log")
+
+
+def pictures():
+    return PICTURE.findall(serial())
+
+
+def power_on(log=""):
+    if log not in ("", "log"):
+        sys.exit(__doc__)
+    old = RUN / "serial.log"
+    if old.exists():
+        old.rename(RUN / "serial.before.log")
+    start = time.time()
+    inside("/lab/tools/power-on.sh", (RUN / "machine").read_text(), log, detach=True)
+    while not powered():                                # it takes the kernel off the card first
+        if time.time() - start > 20:
+            sys.exit(f"QEMU did not start; see {RUN}/qemu.log")
+        time.sleep(0.1)
+    return start
+
+
+def new(*how):
+    only = ""
+    if "--only" in how:
+        at = how.index("--only")
+        only = how[at + 1] if how[at + 1:] else sys.exit(__doc__)
+        how = how[:at] + how[at + 2:]
+    if len(how) > 1:
+        sys.exit(__doc__)
+    machine = {"pi4": "raspi4b"}.get(how[0], how[0]) if how else "raspi3b"
+    if machine not in ("raspi3b", "raspi4b", "virt"):
+        sys.exit(__doc__)
+    if not IMAGE.exists():
+        sys.exit("there is no image yet; run ./build first")
+    if running():
+        sys.exit("it runs already; see: run ps, or run rm")
+    shutil.rmtree(RUN, ignore_errors=True)
+    RUN.parent.mkdir(parents=True, exist_ok=True)
+    RUN.mkdir(mode=0o700)                               # vnc.txt may have a password in it
+    (RUN / "machine").write_text(machine)
+    (RUN / "view").write_text(str(VIEW))
+    ports = ["-p", f"127.0.0.1:{VIEW}:6080", "-p", f"127.0.0.1:{VIEW + 2}:5901"]
+    if only:
+        (RUN / "only").write_text(only)
+        (RUN / "own").write_text(sh("tailscale", "ip").stdout)
+        WEB.mkdir(mode=0o700, exist_ok=True)
+        ports = ["-v", f"{WEB}:/web"]
+    tools = (WORK / "tools-tag").read_text().strip()
+    sh("docker", "run", "-d", "--rm", "--init", "--name", NAME, "--memory", "3300m" if machine == "raspi4b" else "2500m", "--shm-size", "400m", "--cpus", str(min(5, os.cpu_count())),
+       "--cap-add", "NET_ADMIN", "--device", "/dev/net/tun", *ports,
+       "-v", f"{LAB}:/lab:ro", "-v", f"{RUN}:/pi", tools, "/lab/tools/room.sh", os.getuid())
+    for _ in range(50):
+        if inside("test", "-e", "/tmp/room", check=False).returncode == 0:
+            break
+        time.sleep(0.1)
+    else:
+        sys.exit("the test network did not start:\n" + sh("docker", "logs", NAME, check=False).stderr)
+    os.link(IMAGE, RUN / "base.img")                    # stays the same file when ./build makes a new image
+    inside("qemu-img", "create", "-q", "-f", "qcow2", "-b", "base.img", "-F", "raw", "/pi/card.qcow2", "8G")
+    server("start")
+
+
+def up(*how):
+    new("virt" if "virt" in how else "raspi4b" if "pi4" in how else "raspi3b")
+    start = power_on("log" if "log" in how else "")
+    print(f"power on; watch it at http://127.0.0.1:{VIEW}/vnc.html?autoconnect=true&reconnect=true&resize=scale", flush=True)
+    guest = wait_for(pictures, 180, "picture")[0]
+    print(f"the remote picture is on the Pi's screen {time.time() - start:.1f} s after power-on ({guest} s on the Pi's clock)")
+    check()
+
+
+def server(what, *rest):
+    if what == "stop":
+        inside("/lab/tools/testserver.sh", "stop")
+    elif what == "start":
+        size = rest[0] if rest else "1280x720"
+        inside("/lab/tools/testserver.sh", "start", random.randint(100, 999), size, *rest[1:], detach=True)
+        time.sleep(1)
+    elif what == "real" and rest:
+        inside("/lab/tools/testserver.sh", "stop")
+        inside("/usr/bin/python3", "-I", "/lab/tools/relay.py", rest[0], rest[1] if rest[1:] else 5900, detach=True)
+    elif what in ("4k", "broken"):
+        inside("/lab/tools/testserver.sh", "stop")
+        inside("/usr/bin/python3", "-I", "/lab/tools/largeserver.py", what, detach=True)
+    elif what == "size":
+        inside("/lab/tools/testserver.sh", "stop")
+        inside("/usr/bin/python3", "-I", "/lab/tools/sizeserver.py", detach=True)
+    elif what in ("freeze", "thaw"):
+        inside("pkill", "-STOP" if what == "freeze" else "-CONT", "-x", "Xtigervnc")
+    elif what in ("clock", "desktop"):
+        inside("/lab/tools/testserver.sh", what, time.localtime().tm_gmtoff, detach=True)
+    elif what == "picture":
+        inside("/lab/tools/testserver.sh", "picture", rest[0] if rest else random.randint(100, 999))
+    else:
+        sys.exit(__doc__)
+
+
+def shot(file=None):
+    qmp("screendump", filename="shown.png", format="png")
+    if file:
+        shutil.copy(RUN / "shown.png", pathlib.Path(START, file))
+        print(file)
+
+
+def check():
+    for i in range(20):                                 # the last pixels may still be on their way
+        shot()
+        r = inside("/usr/bin/python3", "-I", "/lab/tools/compare.py", "/pi/shown.png", check=False)
+        if r.returncode == 0:
+            break
+        time.sleep(0.5)
+    print(r.stdout.strip() or r.stderr.strip())
+    return r.returncode
+
+
+def card(*what):
+    if powered():
+        sys.exit("the card is in the Pi; first: run power off")
+    inside("/lab/tools/card.sh", *what)
+
+
+def settings(*changes):
+    if changes == ("-",):
+        changes = [c for c in sys.stdin.read().splitlines() if c.strip()]
+    card("get", "vnc.txt")
+    text = (RUN / "vnc.txt").read_text()
+    for c in changes:
+        name = c.split("=")[0].strip()
+        text, n = re.subn(rf"(?m)^{re.escape(name)} *=.*$", lambda _: c, text)
+        text += "" if n else c + "\n"
+    (RUN / "vnc.txt").write_text(text)
+    card("put", "vnc.txt")
+
+
+def key():
+    for f in ("key", "key.pub"):
+        (RUN / f).unlink(missing_ok=True)
+    sh("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", RUN / "key")
+    shutil.copy(RUN / "key.pub", RUN / "authorized_keys")
+    card("put", "authorized_keys")
+
+
+def ssh(*command):
+    addresses = re.findall(r"cable in, address ([\d.]+)", serial())
+    if not addresses:
+        sys.exit("the Pi has no address yet")
+    relay = f"docker exec -i {NAME} bash -c 'exec 3<>/dev/tcp/{addresses[-1]}/22; cat <&3 & cat >&3'"
+    return subprocess.run(["ssh", "-i", RUN / "key", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-o", "BatchMode=yes",
+                           "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+                           "-o", f"ProxyCommand={relay}", "root@pi", *command]).returncode
+
+
+def type_text(text):
+    names = {" ": "spc", "\n": "ret", ".": "dot", ",": "comma", "-": "minus", "/": "slash", "=": "equal", ";": "semicolon"}
+    for ch in text:
+        keys = (["shift"] if ch.isupper() else []) + [names.get(ch, ch.lower())]
+        qmp("send-key", keys=[{"type": "qcode", "data": k} for k in keys])
+        time.sleep(0.15)
+
+
+def view(where=None):
+    page = "vnc.html?autoconnect=true&reconnect=true&resize=scale"
+    only = (RUN / "only").exists()
+    if only and not where:
+        sys.exit("this Pi is for one Tailscale login only: run view --tailnet, or --window")
+    if where == "--window":
+        env = {"XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}", **os.environ}
+        if not env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY"):       # called from ssh or a text console
+            env["WAYLAND_DISPLAY"] = "wayland-0"
+        viewer = ["remote-viewer", "--shared", "--title", f"QEMU: {NAME}", "--zoom", os.environ.get("RPI_VNC_ZOOM", "100")]
+        if only:                                                # a network of its own for the window: other accounts here cannot reach the port
+            keep = [f"{k}={env[k]}" for k in ("HOME", "PATH", "LANG", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY") if env.get(k)]
+            viewer = ["sudo", "-n", "unshare", "--net", "--pid", "--fork", "--kill-child", "--mount-proc", "sh", "-c", 'ip link set lo up; "$@"; exit', "sh",
+                      "setpriv", f"--reuid={os.getuid()}", f"--regid={os.getgid()}", "--init-groups", "env", "-i", *keep, "sh", "-c",
+                      'socat TCP-LISTEN:5901,bind=127.0.0.1,fork,reuseaddr "UNIX-CONNECT:$1" & shift; sleep 0.3; exec "$@"', "sh", f"{WEB}/vnc.sock",
+                      *viewer, "vnc://127.0.0.1:5901"]
+        else:
+            viewer.append(f"vnc://127.0.0.1:{VIEW + 2}")
+        with open(RUN / "window.log", "w") as log:
+            subprocess.Popen(viewer, env=env, stdout=log, stderr=log, start_new_session=True)
+        return print(f"a window on {env.get('WAYLAND_DISPLAY') or env['DISPLAY']}")
+    if where != "--tailnet":
+        return print(f"http://127.0.0.1:{VIEW}/{page}")
+    sh("sudo", "-n", "tailscale", "serve", "--bg", f"--https={VIEW + 1}", f"unix:{WEB}/web.sock" if only else f"http://127.0.0.1:{VIEW}")
+    name = json.loads(sh("tailscale", "status", "--json").stdout)["Self"]["DNSName"].rstrip(".")
+    print(f"https://{name}:{VIEW + 1}/{page}")
+
+
+def ps():
+    if not running():
+        return print("nothing runs")
+    print(f"container {NAME}; Pi {'on' if powered() else 'off'}; pictures since power-on: {len(pictures())}")
+    print("test server " + ("on" if inside("pgrep", "-x", "Xtigervnc", check=False).returncode == 0 else "off"))
+
+
+def rm():
+    if running():
+        sh("docker", "stop", "-t", "2", NAME)
+        while sh("docker", "inspect", NAME, check=False).returncode == 0:
+            time.sleep(0.1)
+    served = sh("tailscale", "serve", "status", check=False).stdout if shutil.which("tailscale") else ""
+    if f"http://127.0.0.1:{VIEW}\n" in served or f"{WEB}/web.sock" in served:
+        sh("sudo", "-n", "tailscale", "serve", f"--https={VIEW + 1}", "off")
+    shutil.rmtree(RUN, ignore_errors=True)
+    shutil.rmtree(WEB, ignore_errors=True)
+
+
+def main(args):
+    what, rest = (args[0] if args else ""), args[1:]
+    if what == "up" and set(rest) <= {"virt", "pi4", "log"}: up(*rest)
+    elif what == "new": new(*rest)
+    elif what == "ps": ps()
+    elif what == "shot": shot(rest[0] if rest else "shown.png")
+    elif what == "check": sys.exit(check())
+    elif what == "log": print("\n".join(l for l in serial().splitlines() if not rest or rest[0].lower() in l.lower()))
+    elif what == "view": view(*rest)
+    elif what == "server" and rest: server(*rest)
+    elif what == "cable" and rest in (["out"], ["in"]): qmp("set_link", name="cable", up=rest == ["in"])
+    elif what == "power" and rest == ["off"]: qmp("quit")
+    elif what == "power" and rest[:1] == ["on"]: power_on(*rest[1:])
+    elif what == "set" and rest: settings(*rest)
+    elif what == "key": key()
+    elif what == "nokey": card("del", "authorized_keys")
+    elif what == "ssh": sys.exit(ssh(*rest))
+    elif what == "type" and rest: type_text(" ".join(rest))
+    elif what == "press" and rest: qmp("send-key", keys=[{"type": "qcode", "data": k} for k in rest[0].split("-")])
+    elif what == "rm": rm()
+    else: sys.exit(__doc__)
+
+
+START = os.getcwd()
+main(sys.argv[1:])

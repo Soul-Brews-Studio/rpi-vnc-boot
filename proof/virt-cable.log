@@ -1,0 +1,189 @@
+[!p]104[?7h[   13.812367] systemd-modules-load[218]: Failed to find module 'zram'
+[   13.893151] systemd-fsck[223]: e2fsck 1.47.2 (1-Jan-2025)
+[   13.895248] systemd-fsck[223]: rootfs: clean, 73751/157440 files, 516391/628736 blocks
+[   13.957194] systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+[   13.980797] systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
+[   14.118086] systemd[1]: Starting systemd-growfs-root.service - Grow Root File System...
+[   14.131145] systemd[1]: systemd-hwdb-update.service - Rebuild Hardware Database skipped, unmet condition check ConditionNeedsUpdate=/etc
+[   14.157693] systemd[1]: Starting systemd-journal-flush.service - Flush Journal to Persistent Storage...
+[   14.161299] systemd[1]: systemd-pstore.service - Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
+[   14.196717] systemd[1]: Starting systemd-random-seed.service - Load/Save OS Random Seed...
+[   14.204675] systemd[1]: systemd-sysusers.service - Create System Users skipped, no trigger condition checks were met.
+[   14.343214] systemd[1]: Starting systemd-timesyncd.service - Network Time Synchronization...
+[   14.422788] systemd[1]: Starting systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev...
+[   14.425166] systemd[1]: systemd-tpm2-setup.service - TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+[   14.478011] systemd-growfs[253]: Successfully resized "/" to 2.3G bytes.
+[   14.486706] systemd[1]: Finished systemd-journal-flush.service - Flush Journal to Persistent Storage.
+[   14.501122] systemd[1]: Finished systemd-growfs-root.service - Grow Root File System.
+[   14.511991] systemd[1]: Finished systemd-random-seed.service - Load/Save OS Random Seed.
+[   14.618845] systemd[1]: Starting rpi-resize.service - Grow and trim root filesystem on first boot...
+[   14.857547] systemd[1]: Finished systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+[   14.896960] systemd[1]: Reached target local-fs-pre.target - Preparation for Local File Systems.
+[   14.947954] systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+[   15.367883] systemd-udevd[268]: Using default interface naming scheme 'v257'.
+[   15.441681] systemctl[266]: Removed '/etc/systemd/system/sysinit.target.wants/rpi-resize.service'.
+[   15.447699] systemd[1]: Started systemd-timesyncd.service - Network Time Synchronization.
+[   15.490288] systemd[1]: Reload requested from client PID 266 ('systemctl') (unit rpi-resize.service)...
+[   15.493206] systemd[1]: Reloading...
+[   15.727814] systemd-timesyncd[256]: Network configuration changed, trying to establish connection.
+[   15.734237] systemd-udevd[268]: /usr/lib/udev/rules.d/90-alsa-restore.rules:18 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   15.736389] systemd-udevd[268]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:18 The line has no effect any more, dropping.
+[   15.738142] systemd-udevd[268]: /usr/lib/udev/rules.d/90-alsa-restore.rules:22 GOTO="alsa_restore_std" has no matching label, ignoring.
+[   15.739758] systemd-udevd[268]: [0;1;38:5:185m/usr/lib/udev/rules.d/90-alsa-restore.rules:22 The line has no effect any more, dropping.
+[   17.965907] systemd[1]: Reloading finished in 2456 ms.
+[   18.161257] systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+[   18.173612] systemd[1]: Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+[   18.312832] systemd[1]: Finished rpi-resize.service - Grow and trim root filesystem on first boot.
+[   18.350853] systemd[1]: Reached target time-set.target - System Time Set.
+[   18.517967] systemd[1]: Found device dev-disk-by\x2dpartuuid-22d631a0\x2d01.device - /dev/disk/by-partuuid/22d631a0-01.
+[   18.723467] systemd[1]: Mounting boot-firmware.mount - /boot/firmware...
+[   18.968551] systemd[1]: Mounted boot-firmware.mount - /boot/firmware.
+[   18.971560] systemd[1]: Reached target local-fs.target - Local File Systems.
+[   19.007188] systemd-timesyncd[256]: Network configuration changed, trying to establish connection.
+[   19.009873] systemd[1]: Listening on systemd-sysext.socket - System Extension Image Management.
+[   19.034249] systemd[1]: Starting apparmor.service - Load AppArmor profiles...
+[   19.048822] systemd[1]: systemd-binfmt.service - Set Up Additional Binary Formats skipped, unmet condition check ConditionPathIsMountPoint=/proc/sys/fs/binfmt_misc
+[   19.083561] systemd[1]: Starting systemd-tmpfiles-setup.service - Create System Files and Directories...
+[   19.118439] systemd[1]: Starting vnc-boot-net.service - Network over the cable, as vnc.txt says...
+[   19.378725] systemd-tmpfiles[346]: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
+[   19.479431] apparmor.systemd[345]: Restarting AppArmor
+[   19.487203] apparmor.systemd[345]: Reloading AppArmor profiles
+[   19.567913] vnc-boot[347]: [   19.6] network: address from DHCP
+[   19.573493] vnc-boot[347]: [   19.6] ssh: off, there is no authorized_keys file on the boot partition
+[   19.624487] systemd[1]: Started vnc-boot-net.service - Network over the cable, as vnc.txt says.
+[   19.654440] systemd[1]: Reached target network.target - Network.
+[   19.781043] systemd-timesyncd[256]: Network configuration changed, trying to establish connection.
+[   19.787424] systemd-timesyncd[256]: Network configuration changed, trying to establish connection.
+[   19.788978] systemd-timesyncd[256]: Network configuration changed, trying to establish connection.
+[   20.032285] dhcpcd[358]: dhcpcd-10.1.0 starting
+[   20.035477] dhcpcd[358]: dhcpcd-10.1.0 starting
+[   20.057080] systemd[1]: Finished systemd-tmpfiles-setup.service - Create System Files and Directories.
+[   20.084770] systemd[1]: ldconfig.service - Rebuild Dynamic Linker Cache skipped, no trigger condition checks were met.
+[   20.120475] dhcpcd[375]: dev: loaded udev
+[   20.121907] systemd[1]: Starting systemd-firstboot.service - First Boot Wizard...
+[   20.123532] dhcpcd[375]: dev: loaded udev
+[   20.129677] systemd[1]: systemd-journal-catalog-update.service - Rebuild Journal Catalog skipped, unmet condition check ConditionNeedsUpdate=/var
+[   20.131359] systemd[1]: systemd-update-done.service - Update is Completed skipped, no trigger condition checks were met.
+[   20.139598] dhcpcd[375]: libudev: received NULL device
+[   20.141193] dhcpcd[375]: libudev: received NULL device
+[   20.176776] systemd[1]: Started vnc-boot.service - The screen of another computer (VNC).
+[   20.488710] systemd[1]: Finished systemd-firstboot.service - First Boot Wizard.
+[   20.524843] systemd[1]: Reached target first-boot-complete.target - First Boot Complete.
+[   20.558415] systemd[1]: Starting systemd-machine-id-commit.service - Save Transient machine-id to Disk...
+[   20.681692] dhcpcd[375]: no interfaces have a carrier
+[   20.683631] dhcpcd[375]: [0;1;38:5:185mno interfaces have a carrier
+[   20.700509] dhcpcd[375]: eth0: waiting for carrier
+[   20.701973] dhcpcd[375]: eth0: waiting for carrier
+[   20.830393] vnc-boot[387]: [   20.8] network: eth0, cable out, address none
+[   20.832370] vnc-boot[387]: [   20.8] no monitor yet
+[   20.887233] systemd[1]: etc-machine\x2did.mount: Deactivated successfully.
+[   20.902022] systemd[1]: Finished systemd-machine-id-commit.service - Save Transient machine-id to Disk.
+[   22.370949] (udev-worker)[308]: cpu1: /usr/lib/udev/rules.d/60-ondemand-governor.rules:1 Failed to write ATTR{/sys/devices/system/cpu/cpu1/cpufreq/scaling_governor}="ondemand", ignoring: No such file or directory
+[   22.386972] (udev-worker)[307]: cpu0: /usr/lib/udev/rules.d/60-ondemand-governor.rules:1 Failed to write ATTR{/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor}="ondemand", ignoring: No such file or directory
+[   22.401537] (udev-worker)[300]: cpu2: /usr/lib/udev/rules.d/60-ondemand-governor.rules:1 Failed to write ATTR{/sys/devices/system/cpu/cpu2/cpufreq/scaling_governor}="ondemand", ignoring: No such file or directory
+[   22.422565] (udev-worker)[309]: cpu3: /usr/lib/udev/rules.d/60-ondemand-governor.rules:1 Failed to write ATTR{/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor}="ondemand", ignoring: No such file or directory
+[   22.947645] vnc-boot[387]: [   22.9] monitor: virtio_gpu (KMS), 1280x720 at 75 Hz, 32 bits
+[   22.949787] vnc-boot[387]: [   22.9] input: QEMU Virtio Keyboard
+[   22.951124] vnc-boot[387]: [   22.9] input: QEMU Virtio Tablet (points at a place)
+[   24.132558] systemd[1]: Finished apparmor.service - Load AppArmor profiles.
+[   24.134490] systemd[1]: Reached target sysinit.target - System Initialization.
+[   24.136279] systemd[1]: fstrim.timer: Refusing to start, unit fstrim.service to trigger not loaded.
+[   24.137899] systemd[1]: Failed to start fstrim.timer - Discard unused filesystem blocks once a week.
+[   24.139464] systemd[1]: Started logrotate.timer - Daily rotation of log files.
+[   24.141156] systemd[1]: Started systemd-tmpfiles-clean.timer - Daily Cleanup of Temporary Directories.
+[   24.142749] systemd[1]: Reached target timers.target - Timer Units.
+[   24.145488] systemd[1]: Listening on avahi-daemon.socket - Avahi mDNS/DNS-SD Stack Activation Socket.
+[   24.148690] systemd[1]: Listening on dbus.socket - D-Bus System Message Bus Socket.
+[   24.185000] systemd[1]: Listening on sshd-unix-local.socket - OpenSSH Server Socket (systemd-ssh-generator, AF_UNIX Local).
+[   24.187781] systemd[1]: Listening on systemd-hostnamed.socket - Hostname Service Socket.
+[   24.191583] systemd[1]: Reached target sockets.target - Socket Units.
+[   24.193626] systemd[1]: systemd-pcrphase-sysinit.service - TPM PCR Barrier (Initialization) skipped, unmet condition check ConditionSecurity=measured-uki
+[   24.195253] systemd[1]: Reached target basic.target - Basic System.
+[   24.197199] systemd[1]: System is tainted: unmerged-bin
+[   24.214256] systemd[1]: Starting avahi-daemon.service - Avahi mDNS/DNS-SD Stack...
+[   24.233226] systemd[1]: Starting dbus.service - D-Bus System Message Bus...
+[   24.236433] systemd[1]: getty-static.service - getty on tty2-tty6 if dbus and logind are not available skipped, unmet condition check ConditionPathExists=!/usr/bin/dbus-daemon
+[   24.239621] systemd[1]: Reached target getty.target - Login Prompts.
+[   24.284654] systemd[1]: Starting systemd-logind.service - User Login Management...
+[   24.293953] systemd[1]: systemd-pcrphase.service - TPM PCR Barrier (User) skipped, unmet condition check ConditionSecurity=measured-uki
+[   24.369192] systemd[1]: Starting systemd-user-sessions.service - Permit User Sessions...
+[   24.470899] avahi-daemon[499]: Found user 'avahi' (UID 101) and group 'avahi' (GID 104).
+[   24.484979] avahi-daemon[499]: Successfully dropped root privileges.
+[   24.488317] avahi-daemon[499]: avahi-daemon 0.8 starting up.
+[   24.623948] systemd[1]: Finished systemd-user-sessions.service - Permit User Sessions.
+[   24.636570] systemd[1]: Started dbus.service - D-Bus System Message Bus.
+[   24.706572] avahi-daemon[499]: Successfully called chroot().
+[   24.708288] avahi-daemon[499]: Successfully dropped remaining capabilities.
+[   24.709779] systemd[1]: Started avahi-daemon.service - Avahi mDNS/DNS-SD Stack.
+[   24.711153] avahi-daemon[499]: No service file found in /etc/avahi/services.
+[   24.722720] avahi-daemon[499]: Joining mDNS multicast group on interface lo.IPv6 with address ::1.
+[   24.726465] avahi-daemon[499]: New relevant interface lo.IPv6 for mDNS.
+[   24.729850] avahi-daemon[499]: Joining mDNS multicast group on interface lo.IPv4 with address 127.0.0.1.
+[   24.731442] avahi-daemon[499]: New relevant interface lo.IPv4 for mDNS.
+[   24.732961] avahi-daemon[499]: Network interface enumeration completed.
+[   24.734198] avahi-daemon[499]: Registering new address record for ::1 on lo.*.
+[   24.735363] avahi-daemon[499]: Registering new address record for 127.0.0.1 on lo.IPv4.
+[   24.994632] systemd-logind[501]: New seat seat0.
+[   25.027339] systemd-logind[501]: Watching system buttons on /dev/input/event0 (QEMU Virtio Keyboard)
+[   25.036481] systemd[1]: Started systemd-logind.service - User Login Management.
+[   25.060349] systemd[1]: Reached target multi-user.target - Multi-User System.
+[   25.068567] systemd[1]: Startup finished in 2.329s (kernel) + 22.736s (userspace) = 25.066s.
+[   25.361591] dhcpcd[375]: eth0: carrier acquired
+[   25.363282] dhcpcd[375]: eth0: carrier acquired
+[   25.382603] dhcpcd[375]: DUID 00:01:00:01:32:c2:0c:0f:00:00:5e:00:53:01
+[   25.385008] dhcpcd[375]: eth0: IAID 5e:00:53:01
+[   25.386398] dhcpcd[375]: DUID 00:01:00:01:32:c2:0c:0f:00:00:5e:00:53:01
+[   25.387968] dhcpcd[375]: eth0: soliciting a DHCP lease
+[   25.389939] dhcpcd[375]: eth0: IAID 5e:00:53:01
+[   25.392254] dhcpcd[375]: eth0: soliciting a DHCP lease
+[   25.639116] avahi-daemon[499]: Server startup complete. Host name is raspberrypi.local. Local service cookie is 3548133802.
+[   26.075191] vnc-boot[387]: [   26.1] network: eth0, cable in, address none
+[   26.952768] avahi-daemon[499]: Joining mDNS multicast group on interface eth0.IPv6 with address fe80::200:5eff:fe00:5301.
+[   26.955690] avahi-daemon[499]: New relevant interface eth0.IPv6 for mDNS.
+[   26.958487] avahi-daemon[499]: Registering new address record for fe80::200:5eff:fe00:5301 on eth0.*.
+[   28.438971] dhcpcd[375]: eth0: offered 10.0.2.43 from 10.0.2.2
+[   28.442002] dhcpcd[375]: eth0: leased 10.0.2.43 for 3600 seconds
+[   28.444380] dhcpcd[375]: eth0: offered 10.0.2.43 from 10.0.2.2
+[   28.445829] dhcpcd[375]: eth0: adding route to 10.0.2.0/24
+[   28.446912] dhcpcd[375]: eth0: adding default route via 10.0.2.2
+[   28.448724] dhcpcd[375]: eth0: leased 10.0.2.43 for 3600 seconds
+[   28.454474] avahi-daemon[499]: Joining mDNS multicast group on interface eth0.IPv4 with address 10.0.2.43.
+[   28.456587] avahi-daemon[499]: New relevant interface eth0.IPv4 for mDNS.
+[   28.458346] avahi-daemon[499]: Registering new address record for 10.0.2.43 on eth0.IPv4.
+[   28.461530] dhcpcd[375]: eth0: adding route to 10.0.2.0/24
+[   28.463132] dhcpcd[375]: eth0: adding default route via 10.0.2.2
+[   29.118600] vnc-boot[387]: [   29.1] network: eth0, cable in, address 10.0.2.43
+[   29.570002] vnc-boot[387]: [   29.6] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   29.629133] vnc-boot[387]: [   29.6] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720
+[   29.949536] dhcpcd[375]: eth0: carrier lost
+[   29.951221] dhcpcd[375]: eth0: carrier lost
+[   30.026278] avahi-daemon[499]: Withdrawing address record for 10.0.2.43 on eth0.
+[   30.028711] avahi-daemon[499]: Leaving mDNS multicast group on interface eth0.IPv4 with address 10.0.2.43.
+[   30.030306] dhcpcd[375]: eth0: deleting route to 10.0.2.0/24
+[   30.031548] dhcpcd[375]: eth0: deleting default route via 10.0.2.2
+[   30.033080] dhcpcd[375]: eth0: deleting route to 10.0.2.0/24
+[   30.034552] avahi-daemon[499]: Interface eth0.IPv4 no longer relevant for mDNS.
+[   30.035860] dhcpcd[375]: eth0: deleting default route via 10.0.2.2
+[   30.590990] vnc-boot[387]: [   30.6] network: eth0, cable out, address none
+[   32.612992] vnc-boot[387]: [   32.6] connection to Test picture (10.0.2.2:5900) ended after 3 s: the network cable is out
+[   34.477450] dhcpcd[375]: eth0: carrier acquired
+[   34.479751] dhcpcd[375]: eth0: carrier acquired
+[   34.493464] dhcpcd[375]: eth0: IAID 5e:00:53:01
+[   34.495222] dhcpcd[375]: eth0: IAID 5e:00:53:01
+[   34.497621] dhcpcd[375]: eth0: rebinding lease of 10.0.2.43
+[   34.500887] dhcpcd[375]: eth0: rebinding lease of 10.0.2.43
+[   34.539463] dhcpcd[375]: eth0: leased 10.0.2.43 for 3600 seconds
+[   34.542280] dhcpcd[375]: eth0: leased 10.0.2.43 for 3600 seconds
+[   34.550252] avahi-daemon[499]: Joining mDNS multicast group on interface eth0.IPv4 with address 10.0.2.43.
+[   34.552215] avahi-daemon[499]: New relevant interface eth0.IPv4 for mDNS.
+[   34.553744] dhcpcd[375]: eth0: adding route to 10.0.2.0/24
+[   34.554935] dhcpcd[375]: eth0: adding default route via 10.0.2.2
+[   34.556785] avahi-daemon[499]: Registering new address record for 10.0.2.43 on eth0.IPv4.
+[   34.558395] dhcpcd[375]: eth0: adding route to 10.0.2.0/24
+[   34.560356] dhcpcd[375]: eth0: adding default route via 10.0.2.2
+[   34.645955] vnc-boot[387]: [   34.6] network: eth0, cable in, address 10.0.2.43
+[   35.062404] vnc-boot[387]: [   35.1] connected to Test picture (10.0.2.2:5900), "Test picture"
+[   35.104923] vnc-boot[387]: [   35.1] PICTURE on the screen: Test picture (10.0.2.2:5900), "Test picture", 1280x720 shown as 1280x720
+[   35.417756] vnc-boot[387]: [   35.4] connection to Test picture (10.0.2.2:5900) ended after 0 s: the server closed the connection
+[   36.865876] vnc-boot[387]: [   36.9] connected to Test picture (10.0.2.2:5900), "Size server"
+[   36.883319] vnc-boot[387]: [   36.9] PICTURE on the screen: Test picture (10.0.2.2:5900), "Size server", 1280x720 shown as 1280x720
