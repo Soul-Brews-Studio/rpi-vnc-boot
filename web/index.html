@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self'; connect-src 'self'">
+<title>rpi-vnc-boot: Raspberry Pi OS starts in this page</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="machine.css">
+<main>
+  <header>
+    <h1>Raspberry Pi OS starts in this page</h1>
+    <p>A whole Raspberry Pi 4 with our SD card: Linux starts, then our program finds another computer and shows its screen. Much slower than a real Pi.</p>
+  </header>
+
+  <section id="monitor" aria-label="The monitor of the Pi">
+    <canvas id="screen" width="960" height="540" tabindex="0" role="application" aria-label="Screen of the emulated Pi. Esc gives the keyboard back to the page."></canvas>
+    <b id="tag" hidden></b>
+    <p id="off" hidden></p>
+  </section>
+  <div id="controls">
+    <button id="power" type="button" hidden>Switch the Pi on</button>
+    <button id="typing" type="button" hidden>Keyboard</button>
+    <progress id="bar" max="1" value="0" hidden aria-label="Loading"></progress>
+    <p id="state" role="status">This page needs JavaScript and WebAssembly.</p>
+  </div>
+
+  <textarea id="soft" aria-label="Text for the screen" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" tabindex="-1"></textarea>
+
+  <div id="below">
+    <section>
+      <h2 id="log-title">Serial port of the Pi</h2>
+      <pre id="log" tabindex="0" role="region" aria-labelledby="log-title"></pre>
+    </section>
+    <section>
+      <h2>What you are looking at</h2>
+      <dl>
+        <dt>Real</dt>
+        <dd>The system of the SD card: Raspberry Pi OS Lite and our program, the same files. Here it shows its messages; on a new card the screen stays black until the picture. Linux gets one processor core and 256 MB of memory.</dd>
+        <dt>Emulated</dt>
+        <dd>The Raspberry Pi 4, by QEMU 11.2.0, compiled to WebAssembly. It does what each ARM instruction says; what runs often becomes WebAssembly of its own on the way.</dd>
+        <dt>Recorded: the first 43 seconds</dt>
+        <dd>In a browser they would take minutes. So this Pi was switched on when the page was made, in the same emulator on another computer. Its monitor was filmed, and at the line “Reached target sysinit.target” the whole Pi was saved. You see the film four times as fast as the clock of the Pi, without most of the black screen before the first message.</dd>
+        <dt>Live: from that line on</dt>
+        <dd>Your browser wakes the saved Pi up, and the same Linux goes on: network, services, our program.</dd>
+        <dt>Left out</dt>
+        <dd>What this Pi does not have or you do not need, to save time: the drivers for Wi-Fi, sound, camera and video, the time from the internet, and what the system does once a day.</dd>
+        <dt>Played by this page</dt>
+        <dd>The network behind the cable, and the demo computer whose screen the Pi finds and shows through VNC. Nothing leaves your browser.</dd>
+      </dl>
+    </section>
+  </div>
+  <footer>Free software: our program and QEMU under the GNU GPL, version 2; the parts of Raspberry Pi OS under their own licences. <a href="SOURCE.txt">Where all the sources are</a>, <a href="LICENCES-emulator.txt">licences of the emulator</a>, <a href="LICENCES.md">licences of the SD card</a>. This is not a product of Raspberry Pi Ltd and not endorsed by them; “Raspberry Pi” is their trademark.</footer>
+</main>
+<script type="module" src="machine.js"></script>
+</html>

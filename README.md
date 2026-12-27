@@ -107,6 +107,11 @@ just prove     # all cases again, on new cards
 Pi shows. [How to let in one person only, Wi-Fi, other machines, a real computer behind the
 Pi](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/Try-it-in-the-emulator)
 
+**In a web browser:** `just web` makes a page in which this card starts, on an emulated Raspberry Pi 4 (QEMU as WebAssembly, from
+[rpi-vnc-openwrt](https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt)). The first 43 seconds of the start are a film. At their end the same Pi was
+saved, and your browser goes on from there: network, services, the viewer, the screen of a demo computer that the page plays. It loads 39 MB.
+`just web serve` shows the page on this computer. So far only Chrome on a desktop computer was tried.
+
 ## Read the code
 
 | | |
@@ -118,6 +123,7 @@ Pi](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/Try-it-in-the-emulato
 | [src/setup.c](src/setup.c), [config.c](src/config.c), [wifi.c](src/wifi.c) | before the viewer starts: reads `vnc.txt`, makes the network's settings from it, joins the Wi-Fi |
 | [image/](image/), [tools/make-image.sh](tools/make-image.sh) | what is added to Raspberry Pi OS, and how it gets into the image |
 | [run](run), [prove](prove), [tools/](tools/) | the emulated Pi with its test computer, and the cases |
+| [web/](web/) | the card in a web page: how its start is filmed and the Pi saved, and the page in which it goes on |
 
 [How it works](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/How-it-works), from the official image to the picture.
 Two smaller relatives, both with a desktop of their own and neither with encryption: [rpi-vnc-openwrt](https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt),

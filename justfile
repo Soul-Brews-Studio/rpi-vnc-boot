@@ -52,6 +52,10 @@ cable what:
 set +settings:
     ./run set "$@"
 
+# the card in a web page, .work/web-out/ (or one step: emulator, pi, page, serve, test)
+web *step:
+    web/build "$@"
+
 # stop it and throw its card away
 rm:
     ./run rm
