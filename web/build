@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Raspberry Pi OS with our viewer in a web page: it starts there, on a whole emulated Raspberry Pi 4. First ./build, then this one.
+#
+#   web/build                 all of it
+#   web/build emulator        QEMU 11.2: as WebAssembly for the page, and for this computer. It is the one of rpi-vnc-openwrt, in .work/openwrt.
+#                             Once, and that takes long
+#   web/build pi              starts the card twice in it, films the second start, and saves the Pi in the middle of it. After a new card
+#   web/build page            puts the page together, .work/web-out/. After a change in this folder
+#   web/build serve [PORT]    shows it on this computer: http://127.0.0.1:6650/
+#   web/build test            tries it in a Chrome without a window (web/test.mjs)
+#
+# It needs docker, git, curl, awk and patch, and Python for "serve" and "test"; for "test" also node and Chrome.
+# CARD=path of the card image, if it is not .work/out/rpi-vnc-boot.img
+set -euo pipefail
+web=$(cd "$(dirname "$0")" && pwd)
+top=$(dirname "$web")
+work=${RPI_VNC_WORK:-$top/.work}
+mine=$work/web out=$work/web-out
+size=960x540                                                   # of the monitor. machine.js has the same numbers
+
+# Emulator, download, cable, keys and mouse are those of the page of rpi-vnc-openwrt
+sister=$work/openwrt
+sister_commit=e7dc5d5a85ef2f86bcdb946c36250c4ac08bcfda
+
+in_tools() {
+  docker run --rm --init --user "$(id -u):$(id -g)" --name "vnc-boot-web-$$" --network none --cpus "${CPUS:-4}" --memory 3g --memory-swap 3g -e HOME=/tmp \
+    -v "$web:/web:ro" -v "$(realpath "$sister")/web:/sister:ro" -v "$mine:/work" -w /work "$@"
+}
+
+emulator() {
+  if [ ! -e "$sister" ]; then
+    git clone -q https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt "$sister.new"
+    git -C "$sister.new" -c advice.detachedHead=false checkout -q "$sister_commit"
+    mv "$sister.new" "$sister"
+  fi
+  [ "$(git -C "$sister" rev-parse HEAD)" = "$sister_commit" ] || echo "note: .work/openwrt is at another commit than $sister_commit" >&2
+  "$sister/build" cat-lab
+  "$sister/web/build" emulator
+}
+
+# What Linux is told in here, besides the words on the card (cmdline.txt)
+later=(                                                        # for the start that a visitor sees
+  # the messages of the start, on the screen and on the serial port
+  ignore_loglevel printk.devkmsg=on systemd.journald.forward_to_kmsg=1 systemd.journald.max_level_kmsg=info
+  mem=256M init_on_free=1                                      # memory that nobody uses is full of zeros: less to load
+  # What this Pi has not got, or no visitor needs. Each of them costs seconds in a browser:
+  # drivers for Wi-Fi, sound, camera and video, a disk in memory, and some that were only looked for
+  module_blacklist=cfg80211,brcmfmac,brcmutil,rfkill,snd_bcm2835,snd_pcm,snd_timer,snd,bcm2835_v4l2,bcm2835_codec,bcm2835_isp,bcm2835_mmal_vchiq,videobuf2_common,videodev,mc,vc_sm_cma,raspberrypi_gpiomem,rpi_gpiomem,v3d,drm,zram,fuse,uio_pdrv_genirq,uio,i2c_dev,nvmem_rmem,rpivid_hevc,rpi_hevc_dec
+  brd.rd_nr=0 loop.max_loop=0
+)
+for unit in systemd-timesyncd systemd-binfmt systemd-user-sessions systemd-pstore systemd-hibernate-clear systemd-random-seed \
+    systemd-udev-load-credentials modprobe@{efi_pstore,drm,fuse,configfs}; do later+=("systemd.mask=$unit.service"); done
+later+=(systemd.mask=timers.target)                            # what comes once a day
+credential() { local -n words=$1; words+=("systemd.set_credential_binary=$2:$(base64 -w0)"); }
+# The viewer may use the monitor, the keyboard and the mouse at once, and does not wait until udev has seen them. udev looks only at what is needed here
+credential later tmpfiles.extra << 'END'
+z /dev/fb0 0660 root video -
+z /dev/input/event* 0660 root input -
+END
+credential later systemd.unit-dropin.systemd-udev-trigger.service << 'END'
+[Service]
+ExecStart=
+ExecStart=-udevadm trigger --action=add --subsystem-match=block --subsystem-match=net --subsystem-match=input --subsystem-match=graphics
+END
+first=(systemd.journald.forward_to_console=1 systemd.wants=off.service)       # for the first start: it switches the Pi off when all is done
+credential first systemd.extra-unit.off.service << 'END'
+[Service]
+ExecStart=/bin/sh -c "systemctl is-system-running --wait; sleep 3; systemctl --no-block poweroff"
+END
+
+take() {                                                       # in the tool box: the card, and what the firmware of a real Pi takes from it
+  set -euo pipefail
+  local start boot
+  start=$(sfdisk -d /card.img | sed -nE 's/^[^ ]+1 : start= *([0-9]+),.*/\1/p') boot=/card.img@@$((start * 512))
+  cp --sparse=always /card.img card.img
+  truncate -s 4G card.img
+  mcopy -n -o -i "$boot" ::kernel8.img ::initramfs8 ::bcm2711-rpi-4-b.dtb ::cmdline.txt .
+  mv bcm2711-rpi-4-b.dtb tree.dtb
+  python3 -I /web/tree.py tree.dtb
+  # No emulated Pi 4 has hardware random numbers; see power-on.sh in tools/
+  mkdir -p more/conf/conf.d
+  echo 'ln -sf urandom /dev/hwrng' > more/conf/conf.d/qemu
+  truncate -s %512 initramfs8
+  (cd more && find . | cpio -o -H newc --quiet) >> initramfs8
+}
+
+words() {                                                      # words first | later: from cmdline.txt, as it is on the card now
+  local text more=(console=ttyAMA1,115200 systemd.mask=fstrim.service systemd.default_device_timeout_sec=900 initcall_blacklist=bcm2835_wdt_driver_init
+    "bcm2708_fb.fbwidth=${size%x*}" "bcm2708_fb.fbheight=${size#*x}" bcm2708_fb.fbdepth=32 bcm2708_fb.fbswap=1 nr_cpus=1)
+  text=$(sed 's/console=serial0,115200 //' "$mine/card/cmdline.txt")
+  if [ "$1" = first ]; then more+=("${first[@]}")
+  else more+=("${later[@]}") text=$(sed -E 's/console=tty3/console=tty1/; s/ (quiet|loglevel=3|logo\.nologo|resize)\b//g' <<< "$text"); fi
+  text="$text ${more[*]}"
+  [ ${#text} -lt 2048 ] || { echo "that is more than Linux reads: ${#text} letters" >&2; exit 1; }
+  echo "$text"
+}
+
+pi() {
+  local image box saver
+  image=$(realpath "${CARD:-$work/out/rpi-vnc-boot.img}") box=$(cat "$work/tools-tag") saver=$(realpath "$sister/.work/web/saver/qemu")
+  mkdir -p "$mine/card"
+  on() { in_tools -w /work/card "$@"; }
+  start() {                                                    # start first | film
+    on -v "$saver:/qemu:ro" -v "$(realpath "$sister/web/cable.js"):/run/cable.js:ro" -v "$web/start.mjs:/run/start.mjs:ro" -v "$web/command.js:/run/command.js:ro" \
+      -v "$(realpath "$sister/web/package.json"):/run/package.json:ro" "$box" node /run/start.mjs /qemu /work/card "$1" $size > "$mine/card/$1.log" || { tail -5 "$mine/card/$1.log"; exit 1; }
+    tail -2 "$mine/card/$1.log"
+  }
+  if [ ! "$mine/card/started" -nt "$image" ]; then             # a card that has had its first start is good for all later ones
+    on -v "$image:/card.img:ro" "$box" bash -c "$(declare -f take); take"
+    words first > "$mine/card/words-first.txt"
+    start first
+    # That start has changed the words on the card
+    on "$box" bash -c 'mcopy -n -o -i "card.img@@$(($(sfdisk -d card.img | sed -nE "s/^[^ ]+1 : start= *([0-9]+),.*/\1/p") * 512))" ::cmdline.txt .'
+    touch "$mine/card/started"
+  fi
+  on "$box" qemu-img create -q -f qcow2 -b card.img -F raw run.qcow2
+  words later > "$mine/card/words.txt"
+  start film
+  on "$box" python3 -I /web/card.py .
+}
+
+page() {
+  local box
+  box=$(cat "$work/tools-tag")
+  mkdir -p "$out"
+  in_tools -v "$out:/out" "$box" bash -c 'set -e
+    node /sister/pack.mjs /out/pi.gz card/size card/card.qcow2 card/state
+    gzip -9nc card/film > /out/film.gz'
+  gzip -9nc "$sister/.work/web/qemu/out-jit/qemu-system-aarch64.wasm" > "$out/qemu-system-aarch64.wasm.gz"
+  cp "$web"/{index.html,machine.css,machine.js,command.js,icon.svg,SOURCE.txt} "$sister"/web/{come.js,unpack.js,network.js,cable.js,ticker.js,hands.js,headers.js} \
+    "$sister/.work/cat-lab/web/viewer/demo.js" "$sister/.work/web/qemu/out-jit/qemu-system-aarch64.js" "$sister/.work/web/LICENCES-emulator.txt" \
+    "$mine/card/start.txt" "$top/LICENCES.md" "$out"
+  cp "$top/LICENSE" "$out/COPYING.txt"
+  cp "$sister/LICENSE" "$out/COPYING.GPL3.txt"
+  (cd "$out" && du -ch --apparent-size -- * | tail -1; sha256sum -- *.gz)
+}
+
+serve() { echo "http://127.0.0.1:${1:-6650}/"; exec python3 -I "$sister/web/serve.py" "$out" "${1:-6650}"; }
+
+try() {
+  python3 -I "$sister/web/serve.py" "$out" 6651 2> /dev/null &
+  trap "kill $!" EXIT
+  node --experimental-websocket "$web/test.mjs" "$mine/test" http://127.0.0.1:6651/
+}
+
+case "${1:-all}" in
+  all) emulator; pi; page ;;
+  emulator | pi | page) "$1" ;;
+  serve) serve "${2:-}" ;;
+  test) try ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
+esac
