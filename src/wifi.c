@@ -6,7 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define LOOKING "Looking for it. Is the name right, is it near, and does it allow WPA2?"
+#define LOOKING "Looking for it. Is it near, does it allow WPA2? Or correct wifi in vnc.txt on the SD card"
 
 static void state(const char *text)
 {

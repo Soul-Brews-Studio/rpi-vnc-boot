@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Tries every case on new SD cards and writes what happened to .work/proof/. Takes about 6 minutes and 8 GB of memory.
+"""Tries every case on new SD cards and writes what happened to .work/proof/. Needs about 8 GB of memory.
 
   ./prove            everything: first the start times with one Pi alone (a Pi 3, then a Pi 4), then the other cases, four Pis side by side
-  ./prove start | pi4 | pi3a | wifi | server | cable | settings | own | mistake      only these parts
+  ./prove start | pi4 | pi3a | wifi | server | cable | settings | own | mistake | cut      only these parts
+
+Without pi3a and cut it took about 6 minutes. On a busy computer pi3a alone took 12.
 
 RPI_VNC_NAME and RPI_VNC_VIEW change the names of its Pis and their first port, and RPI_VNC_SLOW makes them wait longer, as in ./run.
 It ends with 0 only if every line of results.txt says ok. The page "What was tested" in the wiki shows the last complete run.
@@ -187,9 +189,10 @@ def pi3a(pi):                                                  # 512 MB, one USB
     pi.memory("with a server of 1920x1080, in the first start")
     keys = pi.typed("Hello pi-7")
     pi.say(keys == "Shift_L h e l l o space p i minus 7".split(), f"typed \"Hello pi-7\" on a keyboard behind a USB hub, the server got: {' '.join(keys)}")
-    for size in ("3840x2160", "6144x3456"):
+    for size in ("2560x1440", "3840x2160", "6144x3456", "2560x1440", "6144x3456"):      # what a large one needed must be free again after it
+        shown = len(re.findall(f"PICTURE on the screen.* {size} shown as", pi.log()))
         pi.server("4k", size)
-        pi.wait("large picture", f"PICTURE on the screen.* {size} shown as", 180)
+        pi.wait("large picture", f"PICTURE on the screen.* {size} shown as", 180, shown)
         time.sleep(1)
         pi.run("shot", pi.dir / "look.png")
         pixels = pi.exec("/usr/bin/python3 -I /lab/tools/compare.py /pi/shown.png /pi/sent.png 2").strip()
@@ -209,6 +212,12 @@ def pi3a(pi):                                                  # 512 MB, one USB
     time.sleep(3)
     pi.message("pi3a-wrong-password", "The password is wrong")
     said = pi.log()
+    pi.run("power", "off")
+    pi.run("set", "wifi = Another name", 'wifi_password = 19" radio #1')
+    pi.run("power", "on")
+    pi.wait("waiting screen", "on the screen: .*Looking for it")
+    pi.message("pi3a-wrong-name", "correct wifi in vnc.txt on the SD card")
+    said += pi.log()
     pi.run("power", "off")
     pi.run("set", "wifi =", "wifi_password =", "wifi_country =")
     pi.run("power", "on")
@@ -380,8 +389,25 @@ def mistake(pi):
     pi.say("ssh: off" in pi.log(), "key taken off the card: SSH is off")
 
 
-PARTS = {"start": start, "pi4": pi4, "pi3a": pi3a, "wifi": wifi, "server": server, "cable": cable, "settings": settings, "own": own, "mistake": mistake}
-SIDE_BY_SIDE = [["wifi"], ["server"], ["settings", "own"], ["cable", "mistake", "pi3a"]]       # four Pis at a time, about equally long
+def cut(pi):                                                   # Raspberry Pi OS gives the card a new disk ID when it starts for the first time
+    ids = """cd /tmp; qemu-img dd -f qcow2 -O raw bs=512 count=1 if=/pi/card.qcow2 of=mbr; od -An -tx4 -j440 -N4 mbr; rm mbr
+/lab/tools/card.sh get cmdline.txt; grep -c ' resize' /pi/cmdline.txt"""
+    pi.run("new")
+    for i in range(40):                                        # each time a little later, until it has begun to write that down
+        pi.run("power", "on")
+        pi.wait("check of the card", "rootfs: clean")
+        time.sleep(i * 0.5 * SLOW)
+        pi.run("power", "off")
+        disk, resize = pi.exec(ids).split()[-2:]
+        if resize == "0":
+            break
+    pi.say(resize == "0", f"power cut {i + 1} times in the first start, the last time {i * 0.5 * SLOW:.1f} s after the check of the card, "
+                          f"which has written its new cmdline.txt; its disk ID is {disk}")
+    pi.power_on("the start after that")
+
+
+PARTS = {"start": start, "pi4": pi4, "pi3a": pi3a, "wifi": wifi, "server": server, "cable": cable, "settings": settings, "own": own, "mistake": mistake, "cut": cut}
+SIDE_BY_SIDE = [["wifi"], ["server", "cut"], ["settings", "own"], ["cable", "mistake", "pi3a"]]       # four Pis at a time, about equally long
 
 
 def part(name):

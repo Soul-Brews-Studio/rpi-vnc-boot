@@ -12,7 +12,7 @@ keyboard needed.
 ![The screen of the test computer on an emulated Raspberry Pi 4](https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/proof/pi4-picture.png)
 
 This is the screen of an emulated Raspberry Pi 4 Model B: the test computer's picture, no pixel different.
-[All 48 cases, with pictures and logs](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested)
+[The cases, with pictures and logs](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested)
 
 **So far it has run in an emulator only, never on a real Pi of any model.** There:
 
@@ -22,8 +22,9 @@ This is the screen of an emulated Raspberry Pi 4 Model B: the test computer's pi
 | Raspberry Pi 3 Model A+ | 512 MB | Wi-Fi |
 | Raspberry Pi 4 Model B | 2 GB | cable, Wi-Fi |
 
-The Wi-Fi there is a simulated radio, not the Wi-Fi chip of a Pi. The 512 MB of the 3 Model A+ were enough for a remote screen of
-6144x3456 on a 1920x1080 monitor; a screen that is too large for the memory is refused with a message.
+The Wi-Fi there is a simulated radio: the driver of a Pi's own Wi-Fi chip, the only network of a 3 Model A+, has never run. The same
+goes for its display driver, which takes some memory too. Without it, 512 MB were enough for a remote screen of 6144x3456 on a 1920x1080
+monitor. How large it may be on a real one is not known; a screen that is too large for the memory is refused with a message.
 [What is still unproven on a real Pi](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested#not-proven-until-it-runs-on-a-real-pi)
 
 ## Write the card
@@ -38,7 +39,8 @@ The Wi-Fi there is a simulated radio, not the Wi-Fi chip of a Pi. The 512 MB of 
    - for a server that does not announce itself, as TigerVNC: its address behind `server =`, and its `password` if it has one;
    - for Wi-Fi: its three lines. A Pi without an Ethernet port, like the 3 Model A+, always needs them.
 4. Put the card, a monitor, and without Wi-Fi a network cable into the Pi, then the power. The screen stays black at first: about half a
-   minute in the emulator, a real Pi was not measured.
+   minute in the emulator, a real Pi was not measured. The first start writes to the card: leave the power on until the first picture or
+   message. If the screen stays black after a power cut, write the card again.
 
 [vnc.txt](image/boot/vnc.txt) explains each of its lines, and a mistake in it is shown on the screen.
 [More about the settings](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/Settings): which desktop a Mac shows, SSH, a panel that

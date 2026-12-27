@@ -45,7 +45,7 @@ case $machine in
       raspi3ap)
         tree=bcm2710-rpi-3-b-plus.dtb serial=ttyAMA1  # the firmware takes this one for the A+ too: Raspberry Pi OS has none of its own
         never=,bcm2835_power_driver_init              # QEMU's A+ has not the registers that this driver looks at, and it stops halfway
-        extra+=(cma=256M)                             # what the display overlay in config.txt asks for; the firmware gives that or less
+        extra+=(cma=128M)                             # what config.txt asks for on this model
         port=(-device usb-hub,port=1) ;;              # the "cable" goes to the access point, see radio.sh: a real one has no use for it
       raspi4b)
         tree=bcm2711-rpi-4-b.dtb serial=ttyAMA1

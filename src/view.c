@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <gcrypt.h>
 #include <linux/kd.h>
+#include <malloc.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -85,6 +86,7 @@ static rfbBool new_size(rfbClient *c)
     free(picture);
     picture = NULL;
     c->frameBuffer = NULL;
+    malloc_trim(0);                                            // else malloc keeps some of it, and the next large screen is refused
     // 4 bytes for each pixel here, and up to 8 while libvncclient unpacks a screen that comes in one piece
     long total, available;
     memory(&total, &available);
