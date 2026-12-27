@@ -54,7 +54,7 @@ bool net_still_ours(int sock)
 void net_state(struct net *n)
 {
     int best = -1;
-    bool radio = false;
+    bool wired = false, radio = false;
     *n = (struct net){ 0 };
     DIR *d = opendir("/sys/class/net");
     if (!d) return;
@@ -64,14 +64,16 @@ void net_state(struct net *n)
         if (*card == '.' || strlen(card) >= sizeof n->card || !says(card, "type", "1") || !there(card, "device")) continue;
         bool wifi = there(card, "phy80211");
         radio |= wifi;
+        wired |= !wifi;
         // A Wi-Fi card has a "carrier" while its password is still being checked. It is "up" when that was right.
         bool in = wifi ? says(card, "operstate", "up") : says(card, "carrier", "1");
-        struct net this = { .wired = !wifi, .wifi = wifi, .cable = in, .index = if_nametoindex(card) };
+        struct net this = { .wifi = wifi, .cable = in, .index = if_nametoindex(card) };
         strcpy(this.card, card);
         address_of(card, this.address, sizeof this.address);
-        int score = 2 * (this.cable + (*this.address ? 2 : 0)) + this.wired;   // both work: the cable
+        int score = 2 * (this.cable + (*this.address ? 2 : 0)) + !wifi;   // both work: the cable
         if (score > best) best = score, *n = this;
     }
     closedir(d);
+    n->wired = wired;
     n->radio = radio;
 }

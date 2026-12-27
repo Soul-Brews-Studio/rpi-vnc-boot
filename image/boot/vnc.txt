@@ -18,7 +18,7 @@ password =
 # yes: only show the screen. no: a keyboard and mouse on this Pi control that computer.
 view_only = no
 
-# Wi-Fi. Leave it empty for a network cable. All three lines, or without wifi_password if it has none.
+# Wi-Fi. Leave it empty for a network cable. A Pi without an Ethernet port, like the 3 Model A+, always needs it. All three lines, or without wifi_password if it has none.
 # wifi_country is two letters, like TH, DE or US: each country has its own radio rules. WPA2, also of a mixed WPA2/WPA3 network, but not WPA3 alone.
 wifi =
 wifi_password =

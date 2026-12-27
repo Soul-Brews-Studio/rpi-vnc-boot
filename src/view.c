@@ -83,6 +83,15 @@ static rfbBool new_size(rfbClient *c)
         return FALSE;
     }
     free(picture);
+    picture = NULL;
+    c->frameBuffer = NULL;
+    // 4 bytes for each pixel here, and up to 8 while libvncclient unpacks a screen that comes in one piece
+    long total, available;
+    memory(&total, &available);
+    if ((long)c->width * c->height > available * 1024 / 12) {
+        library_says("its screen of %dx%d is too large for the memory of this Pi", c->width, c->height);
+        return FALSE;
+    }
     picture = calloc((size_t)c->width * c->height, sizeof *picture);
     c->frameBuffer = (uint8_t *)picture;
     if (!picture) return FALSE;
@@ -303,6 +312,8 @@ static void connect_now(const struct net *n)
             retry = now() + 30;                                // many servers lock out who tries too often
         } else if (!*conf->user && (strstr(library, ": 30") || strstr(library, ", 30"))) {     // the ways to log in that it offers
             snprintf(reason, sizeof reason, "It wants an account, as a Mac does: fill in user and password in vnc.txt");
+        } else if (strstr(library, "too large")) {
+            snprintf(reason, sizeof reason, "%c%s", toupper(*library), library + 1);
         } else {
             snprintf(reason, sizeof reason, "It does not speak VNC with us: %s", *library ? library : "it closed the connection");
         }
@@ -383,11 +394,15 @@ static void waiting(const struct net *n)
         line("Wi-Fi \"%s\"", conf->wifi);
         line("%s", n->radio && *why ? why : seconds < 30 ? "Waiting for the Wi-Fi card of this Pi" : "This Pi has no Wi-Fi card that works");
         if (!*conf->wifi_password) line("wifi_password is empty: that is right only for a Wi-Fi without one");
-        line(" ");
-        line("A network cable works too");
+        if (n->wired) {
+            line(" ");
+            line("A network cable works too");
+        }
     } else if (!n->wired && !n->cable) {
-        snprintf(title, sizeof title, "No wired network");
-        line("This Pi has no Ethernet port that works. For Wi-Fi, fill in wifi in vnc.txt");
+        snprintf(title, sizeof title, "No network yet");
+        line("This Pi has no Ethernet port that works, so it needs Wi-Fi");
+        line(" ");
+        line("Put the SD card into a computer, fill in wifi, wifi_password and wifi_country in vnc.txt, and start again");
     } else if (!n->cable) {
         snprintf(title, sizeof title, "No network cable");
         line("Plug a cable into the Ethernet port%s", n->radio ? ", or fill in wifi in vnc.txt" : "");
@@ -425,9 +440,10 @@ static void look_at_network(struct net *n)
 {
     static struct net old = { .index = -1 };
     net_state(n);
-    if (n->index != old.index || n->cable != old.cable || strcmp(n->address, old.address))
-        say("network: %s, %s %s, address %s", *n->card ? n->card : "no card", n->wifi ? "Wi-Fi" : "cable", n->cable ? "in" : "out",
-            *n->address ? n->address : "none");
+    if (n->index != old.index || n->cable != old.cable || strcmp(n->address, old.address)) {
+        if (!*n->card) say("network: no card");
+        else say("network: %s, %s %s, address %s", n->card, n->wifi ? "Wi-Fi" : "cable", n->cable ? "in" : "out", *n->address ? n->address : "none");
+    }
     old = *n;
 }
 

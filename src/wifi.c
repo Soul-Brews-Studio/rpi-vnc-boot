@@ -36,7 +36,7 @@ int wifi(void)
         line[strcspn(line, "\r\n")] = 0;
         say("wifi: %s", line);
         if (strstr(line, "CTRL-EVENT-CONNECTED")) state("Connected"), in = true;
-        else if (strstr(line, "reason=WRONG_KEY")) state("The password is wrong");
+        else if (strstr(line, "reason=WRONG_KEY")) state("The password is wrong. Correct wifi_password in vnc.txt on the SD card");
         else if (strstr(line, "CTRL-EVENT-SSID-TEMP-DISABLED")) state("It refuses this Pi. Is the password right?");
         else if (in && strstr(line, "CTRL-EVENT-DISCONNECTED")) state(LOOKING), in = false;
     }

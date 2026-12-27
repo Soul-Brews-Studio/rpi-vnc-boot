@@ -1,14 +1,18 @@
-"""largeserver.py 4k | broken: a VNC server that sends a screen of 3840x2160 the way a Mac does: in one large piece (ZRLE), here over
+"""largeserver.py 4k | broken WxH: a VNC server that sends a screen of this size the way a Mac does: in one large piece (ZRLE), here over
 a network that is not fast. "broken" hangs up in the middle of its first picture, every time. There is grain in the picture like in a
-photo, so that it does not compress well. /pi/sent.png is the picture as a screen of 1280x720 should show it."""
+photo, so that it does not compress well. /pi/sent.png is the picture as the Pi's monitor should show it."""
 import random, socket, struct, subprocess, sys, threading, time, zlib
 from PIL import Image, ImageChops
 
-W, H = 3840, 2160
+W, H = map(int, sys.argv[2].split("x"))
+monitor = tuple(map(int, open("/pi/monitor").read().split("x")))
 subprocess.run(["/usr/bin/python3", "-I", "/lab/tools/testcard.py", sys.argv[1].upper(), f"{W}x{H}", "/pi/sent.png"], check=True)
-grain = Image.frombytes("RGB", (W // 3, H // 3), bytes(b & 1 for b in random.Random(1).randbytes(W * H // 3))).resize((W, H), Image.NEAREST)
+grain = Image.frombytes("RGB", (W // 3, H // 3), bytes(b & 1 for b in random.Random(1).randbytes(W // 3 * (H // 3) * 3))).resize((W, H), Image.NEAREST)
 large = ImageChops.add(Image.open("/pi/sent.png").convert("RGB"), grain.point(lambda v: v * 8))
-large.resize((1280, 720), Image.BILINEAR).save("/pi/sent.png")
+fits = (monitor[0], H * monitor[0] // W) if W * monitor[1] > H * monitor[0] else (W * monitor[1] // H, monitor[1])
+shown = Image.new("RGB", monitor)
+shown.paste(large.resize(fits, Image.BILINEAR), ((monitor[0] - fits[0]) // 2, (monitor[1] - fits[1]) // 2))
+shown.save("/pi/sent.png")
 squeeze, tiles = zlib.compressobj(1), []
 for y in range(0, H, 64):
     for x in range(0, W, 64):
