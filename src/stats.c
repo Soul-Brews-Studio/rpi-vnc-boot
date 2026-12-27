@@ -47,23 +47,30 @@ static int gpu(void)
     return most;
 }
 
+void memory(long *total, long *available)
+{
+    char line[160];
+    *total = *available = 0;
+    FILE *f = fopen("/proc/meminfo", "r");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        sscanf(line, "MemTotal: %ld", total);
+        sscanf(line, "MemAvailable: %ld", available);
+    }
+    fclose(f);
+}
+
 void stats_read(char lines[STATS_LINES][STATS_WIDTH + 1])
 {
     int c = cpu(), g = gpu(), heat = 0;
-    long total = 0, available = 0;
-    char line[160], warm[16] = "";
+    long total, available;
+    char warm[16] = "";
     FILE *f = fopen("/sys/class/thermal/thermal_zone0/temp", "r");
     if (f) {
         if (fscanf(f, "%d", &heat) == 1) snprintf(warm, sizeof warm, "  %d C", heat / 1000);
         fclose(f);
     }
-    if ((f = fopen("/proc/meminfo", "r"))) {
-        while (fgets(line, sizeof line, f)) {
-            sscanf(line, "MemTotal: %ld", &total);
-            sscanf(line, "MemAvailable: %ld", &available);
-        }
-        fclose(f);
-    }
+    memory(&total, &available);
     snprintf(lines[0], STATS_WIDTH + 1, "CPU %3d%%%s", c < 0 ? 0 : c, warm);
     if (g < 0) snprintf(lines[1], STATS_WIDTH + 1, "GPU  not reported");
     else snprintf(lines[1], STATS_WIDTH + 1, "GPU %3d%%", g);

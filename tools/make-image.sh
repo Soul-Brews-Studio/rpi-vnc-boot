@@ -16,6 +16,10 @@ cp --sparse=always "$base" "$new" && chmod 644 "$new"
 
 part() { sfdisk -J "$new" | python3 -Ic 'import json,sys; print(json.load(sys.stdin)["partitiontable"]["partitions"][int(sys.argv[1])]["start"] * 512)' "$1"; }
 boot="$new@@$(part 0)" root="$new?offset=$(part 1)"
+# The first start of Raspberry Pi OS gives the card a new disk ID, and writes it into cmdline.txt and fstab. The three reach the card
+# seconds apart: a power cut in between, and it never finds its partitions again. The IDs of the file systems stay as they are.
+name() { blkid -p --offset "$(part "$1")" -s UUID -o value "$new"; }
+by_name=(-e "s#PARTUUID=[0-9a-f]+-01\b#UUID=$(name 0)#" -e "s#PARTUUID=[0-9a-f]+-02\b#UUID=$(name 1)#")
 
 echo "2. root partition: the viewer, its libraries, two services, and links that switch other services off"
 script=$tmp/debugfs.txt
@@ -46,10 +50,10 @@ put "$tmp/sysctl.conf" /etc/sysctl.d 90-vnc-boot.conf 644
 printf '[Main]\nMechanism=none\n' > "$tmp/swap.conf"
 printf 'mkdir /etc/rpi/swap.conf.d\n' >> "$script"
 put "$tmp/swap.conf" /etc/rpi/swap.conf.d vnc-boot.conf 644
-# The boot partition is only read here: nothing to repair after a power cut, and no check of it at every start
+# After the first start the boot partition is only read: nothing to repair after a power cut, and no check of it at every start
 debugfs -R "dump /etc/fstab $tmp/fstab.old" "$root" 2>/dev/null
-sed -E 's#^(PARTUUID=\S+-01\s+/boot/firmware\s+vfat\s+)defaults\s+0\s+2#\1defaults,ro  0  0#' "$tmp/fstab.old" > "$tmp/fstab"
-cmp -s "$tmp/fstab.old" "$tmp/fstab" && { echo "fstab is not as expected" >&2; exit 1; }
+sed -E -e 's#^(PARTUUID=\S+-01\s+/boot/firmware\s+vfat\s+)defaults\s+0\s+2#\1defaults,ro  0  0#' "${by_name[@]}" "$tmp/fstab.old" > "$tmp/fstab"
+[ "$(grep -cE '^UUID=\S+\s+(/boot/firmware\s+vfat\s+defaults,ro|/\s+ext4)\s' "$tmp/fstab")" = 2 ] || { echo "fstab is not as expected" >&2; exit 1; }
 printf 'cd /etc\nrm fstab\n' >> "$script"
 put "$tmp/fstab" /etc fstab 644
 # "/usr did not change since /etc and /var were made": saves rebuilding the library and hardware lists at the first start
@@ -65,10 +69,21 @@ if grep -vE '^debugfs|^Allocated inode|^$' "$tmp/debugfs.log"; then echo "debugf
 echo "3. boot partition: vnc.txt, and a quiet start"
 mcopy -i "$boot" ::cmdline.txt "$tmp/cmdline.old" && mcopy -i "$boot" ::config.txt "$tmp/config.old"
 # Boot messages go to the text console 3 instead of the screen. The serial port still has them.
-sed -e 's/console=tty1/console=tty3/' \
+sed -E "${by_name[@]}" -e 's/console=tty1/console=tty3/' \
     -e 's/$/ quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0 systemd.show_status=no systemd.getty_auto=no/' \
     "$tmp/cmdline.old" > "$tmp/cmdline.txt"
-{ cat "$tmp/config.old"; printf '\n# rpi-vnc-boot: no rainbow picture, no wait at the start\ndisable_splash=1\nboot_delay=0\n'; } > "$tmp/config.txt"
+grep -q ' root=UUID=' "$tmp/cmdline.txt" || { echo "cmdline.txt is not as expected" >&2; exit 1; }
+# The display driver sets 256 MB aside for its pictures, and one of ours has 9. With that, Ubuntu ran out of memory at the start of a 3A+,
+# and with cma-128 it did not: https://bugs.launchpad.net/bugs/2060300
+sed '/^dtoverlay=vc4-kms-v3d$/a \
+# rpi-vnc-boot: less memory for the display on the models that have 512 MB (3A+, and with it 3B+; Zero 2 W)\
+[pi3+]\
+dtparam=cma-128\
+[pi02]\
+dtparam=cma-128\
+[all]' "$tmp/config.old" > "$tmp/config.new"
+[ "$(grep -c '^dtparam=cma-128$' "$tmp/config.new")" = 2 ] || { echo "config.txt is not as expected" >&2; exit 1; }
+{ cat "$tmp/config.new"; printf '\n# rpi-vnc-boot: no rainbow picture, no wait at the start\ndisable_splash=1\nboot_delay=0\n'; } > "$tmp/config.txt"
 sed 's/$/\r/' /lab/image/boot/vnc.txt > "$tmp/vnc.txt"       # line ends that Windows, macOS and Linux all show well
 mcopy -o -i "$boot" "$tmp/cmdline.txt" "$tmp/config.txt" "$tmp/vnc.txt" ::
 

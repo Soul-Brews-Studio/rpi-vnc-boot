@@ -39,9 +39,9 @@ int wifi(void);
 // ---- net.c: the cable or the Wi-Fi, and our address
 
 struct net {
-    bool wired;                // there is a wired network card
-    bool cable;                // ... and a cable with something at the other end; or a Wi-Fi that we are in
-    bool wifi, radio;          // it is the Wi-Fi card we use; there is one at all
+    bool wired, radio;         // this Pi has a wired network card, a Wi-Fi card. A Pi 3 A+ has no wired one
+    bool wifi;                 // it is the Wi-Fi card we use
+    bool cable;                // ... and we are in its Wi-Fi; or there is a cable with something at the other end
     int index;                 // of the card, for multicast
     char card[16], address[46];
 };
@@ -81,6 +81,7 @@ struct rect screen_panel(struct screen *s, int columns, const char *const *lines
 
 #define STATS_LINES 3
 #define STATS_WIDTH 22
+void memory(long *total, long *available);                        // in kB
 void stats_read(char lines[STATS_LINES][STATS_WIDTH + 1]);
 
 // ---- scale.c: the server's picture in the size of the monitor

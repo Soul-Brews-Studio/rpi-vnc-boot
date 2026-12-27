@@ -6,29 +6,41 @@ keyboard needed.
 - It is Raspberry Pi OS Lite (64-bit) with one small program added. The program draws straight on the monitor.
 - It **finds the computer by itself** on the network, or takes the one named in `vnc.txt` on the SD card.
 - **Network cable or Wi-Fi.** The cable needs no settings. For Wi-Fi write its name, password and country into `vnc.txt`.
-- With no cable, no server, or a server that restarts, it shows why it waits and its own address, and goes on by itself.
+- **One image** for the 64-bit models, also for those without an Ethernet port, like the Raspberry Pi 3 Model A+: they need Wi-Fi.
+- With no network, no server, or a server that restarts, it shows why it waits and its own address, and goes on by itself.
 
 ![The screen of the test computer on an emulated Raspberry Pi 4](https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/proof/pi4-picture.png)
 
 This is the screen of an emulated Raspberry Pi 4 Model B: the test computer's picture, no pixel different.
-[All 48 cases, with pictures and logs](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested)
+[The cases, with pictures and logs](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested)
 
-**So far it has run in an emulator only.**
+**So far it has run in an emulator only, never on a real Pi of any model.** There:
+
+| Emulated | Memory | Network |
+|---|---|---|
+| Raspberry Pi 3 Model B | 1 GB | cable |
+| Raspberry Pi 3 Model A+ | 512 MB | Wi-Fi |
+| Raspberry Pi 4 Model B | 2 GB | cable, Wi-Fi |
+
+The Wi-Fi there is a simulated radio: the driver of a Pi's own Wi-Fi chip, the only network of a 3 Model A+, has never run. The same
+goes for its display driver, which takes some memory too. Without it, 512 MB were enough for a remote screen of 6144x3456 on a 1920x1080
+monitor. How large it may be on a real one is not known; a screen that is too large for the memory is refused with a message.
 [What is still unproven on a real Pi](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested#not-proven-until-it-runs-on-a-real-pi)
 
 ## Write the card
 
 1. **The other computer must run a VNC server.** On a Mac switch on Screen Sharing (System Settings, General, Sharing).
 2. Raspberry Pi Imager: choose the `.img.xz` of the [latest release](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/releases/latest)
-   as a custom image, and a card of 8 GB or more. Say no if it offers its own settings. It is one image for all 64-bit models; a Pi 4
-   Model B has its name and "© 2018" printed on the board.
+   as a custom image, and a card of 8 GB or more. Say no if it offers its own settings. It is one image for all 64-bit models; each has its
+   name printed on the board, like "Raspberry Pi 3 Model A+".
 3. The Imager ejects the card at the end: take it out, put it in again, and open the drive `bootfs`. (Windows may offer to format the
    other part of the card: say no.) In `vnc.txt` write
    - for a Mac: `user` and `password`, the account whose screen you want to see;
    - for a server that does not announce itself, as TigerVNC: its address behind `server =`, and its `password` if it has one;
-   - for Wi-Fi: its three lines.
+   - for Wi-Fi: its three lines. A Pi without an Ethernet port, like the 3 Model A+, always needs them.
 4. Put the card, a monitor, and without Wi-Fi a network cable into the Pi, then the power. The screen stays black at first: about half a
-   minute in the emulator, a real Pi was not measured.
+   minute in the emulator, a real Pi was not measured. The first start writes to the card: leave the power on until the first picture or
+   message. If the screen stays black after a power cut, write the card again.
 
 [vnc.txt](image/boot/vnc.txt) explains each of its lines, and a mistake in it is shown on the screen.
 [More about the settings](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/Settings): which desktop a Mac shows, SSH, a panel that
@@ -56,6 +68,7 @@ Needs Linux, docker, curl and Python 3. Nothing is installed; everything lands i
 ```
 just build     # download + check the sha256, make the tool container, make .work/out/rpi-vnc-boot.img
 just up pi4    # an emulated Raspberry Pi 4 and a test computer; when its picture is there: a link to the Pi's screen
+just up pi3a   # the same with a Raspberry Pi 3 Model A+
 just rm        # stop it and throw its card away
 just prove     # all cases again, on new cards
 ```

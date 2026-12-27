@@ -11,7 +11,7 @@ default:
 build *step:
     ./build "$@"
 
-# a new emulated Pi, until the remote picture is on its screen; then a link to it (how: pi4, wifi, virt, log)
+# a new emulated Pi, until the remote picture is on its screen; then a link to it (how: pi4, pi3a, wifi, virt, log)
 up *how:
     ./run up "$@"
     @./run view

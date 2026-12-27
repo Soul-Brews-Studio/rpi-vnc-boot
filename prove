@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Tries every case on new SD cards and writes what happened to .work/proof/. Takes about 6 minutes and 8 GB of memory.
+"""Tries every case on new SD cards and writes what happened to .work/proof/. Needs about 8 GB of memory.
 
   ./prove            everything: first the start times with one Pi alone (a Pi 3, then a Pi 4), then the other cases, four Pis side by side
-  ./prove start | pi4 | wifi | server | cable | settings | own | mistake      only these parts
+  ./prove start | pi4 | pi3a | wifi | server | cable | settings | own | mistake | cut      only these parts
 
+Without pi3a and cut it took about 6 minutes. On a busy computer pi3a alone took 12.
+
+RPI_VNC_NAME and RPI_VNC_VIEW change the names of its Pis and their first port, and RPI_VNC_SLOW makes them wait longer, as in ./run.
 It ends with 0 only if every line of results.txt says ok. The page "What was tested" in the wiki shows the last complete run.
 """
 import json, os, pathlib, re, shutil, subprocess, sys, threading, time, traceback
@@ -11,12 +14,14 @@ import json, os, pathlib, re, shutil, subprocess, sys, threading, time, tracebac
 LAB = pathlib.Path(__file__).resolve().parent
 WORK = pathlib.Path(os.environ.get("RPI_VNC_WORK", LAB / ".work"))
 PROOF, RUNS = WORK / "proof", WORK / "runs"
+SLOW = float(os.environ.get("RPI_VNC_SLOW", 1))
+NAME, PORT = os.environ.get("RPI_VNC_NAME", "rpi-vnc"), int(os.environ.get("RPI_VNC_VIEW", 6100))
 results, printing = {}, threading.Lock()
 
 
 class Pi:
     def __init__(self, part, port):
-        self.part, self.name = part, f"rpi-vnc-prove-{part}"
+        self.part, self.name = part, f"{NAME}-prove-{part}"
         self.env = {**os.environ, "RPI_VNC_NAME": self.name, "RPI_VNC_VIEW": str(port)}
         self.dir = RUNS / self.name
 
@@ -40,10 +45,11 @@ class Pi:
         return re.findall(r"\[ *([\d.]+)\] PICTURE on the screen.*", self.log())
 
     def wait(self, what, pattern, seconds=120, after=0):       # until the log has the pattern more often than "after"
+        seconds *= SLOW
         end = time.time() + seconds
         while len(re.findall(pattern, self.log())) <= after:
             if time.time() > end:
-                raise RuntimeError(f"no {what} after {seconds} s")
+                raise RuntimeError(f"no {what} after {seconds:.0f} s")
             time.sleep(0.1)
 
     def same(self):                                            # the Pi's screen against the picture of the server
@@ -54,14 +60,15 @@ class Pi:
         self.run("shot", PROOF / f"{name}.png")
 
     def message(self, name, words):                            # a picture of the waiting screen, and that it says these words
-        end, said = time.time() + 5, ""
+        end, said = time.time() + 5 * SLOW, ""
         while words not in said and time.time() < end:         # its line comes a moment after the one with the reason
             time.sleep(0.05)
             said = ([""] + re.findall(r"on the screen: (.*)", self.log()))[-1]
-        self.shot(name)
-        seen = self.exec("""/usr/bin/python3 -I -c 'from PIL import Image
+        look = lambda: (self.shot(name), self.exec("""/usr/bin/python3 -I -c 'from PIL import Image
 i = Image.open("/pi/shown.png").convert("RGB"); d = list(i.getdata())
-print(i.getpixel((5, 5)) == (16, 21, 28), d.count((255, 255, 255)) > 500, d.count((0x9f, 0xb3, 0xc8)) > 1000)'""").strip()
+print(i.getpixel((5, 5)) == (16, 21, 28), d.count((255, 255, 255)) > 500, d.count((0x9f, 0xb3, 0xc8)) > 1000)'""").strip())[1]
+        while (seen := look()) != "True True True" and time.time() < end:      # and the picture a moment after the line
+            time.sleep(0.2)
         good = seen == "True True True" and words in said
         self.say(good, f"the screen says why there is no picture: \"{words}\", proof/{name}.png" + ("" if good else f"; last: {said}, {seen}"))
 
@@ -87,6 +94,24 @@ print(i.getpixel((5, 5)) == (16, 21, 28), d.count((255, 255, 255)) > 500, d.coun
     def exec(self, command, **kw):
         return subprocess.run(["docker", "exec", "-u", f"{os.getuid()}:{os.getgid()}", "-e", "DISPLAY=:0", self.name, "bash", "-c", command],
                               text=True, capture_output=True, **kw).stdout
+
+    def ssh(self, command):                                    # sshd may still be on its way
+        for _ in range(40):
+            r = subprocess.run([LAB / "run", "ssh", command], env=self.env, text=True, capture_output=True)
+            if r.returncode != 255:                            # the command ran
+                break
+            time.sleep(1)
+        return r.stdout.strip()
+
+    def memory(self, what, least=100):                         # what is left for the drivers that only a real Pi has
+        said = self.ssh("""awk '/^Mem(Total|Available)/ { print int($2 / 1024) }' /proc/meminfo; sort -n /run/available | head -1
+awk '/^Vm(RSS|HWM)/ { print int($2 / 1024) }' /proc/$(systemctl show -P MainPID vnc-boot)/status; awk '/^oom_kill / { print $2 }' /proc/vmstat""").split()
+        good = len(said) == 6
+        if good:
+            total, now, low, most, viewer, killed = map(int, said)
+            good = low >= least and killed == 0
+        self.say(good, f"memory {what}: " + (f"{now} of {total} MB available, {low} at the lowest; the viewer has {viewer} MB, {most} at the most; "
+                                             f"stopped for lack of memory: {killed}" if len(said) == 6 else f"no answer: {said}"))
 
     def typed(self, text, first=None):                         # what the remote computer gets when TEXT is typed on the Pi, after the keys FIRST
         self.exec("pkill -x xinput; rm /pi/input.log")   # the recorder of the last time
@@ -152,6 +177,55 @@ def wifi(pi):                                                  # no cable: wlan0
     pi.run("wifi", "Open cafe")
     pi.run("set", "wifi = Open cafe", "wifi_password =", "address = dhcp")
     pi.power_on("Pi 4, Wi-Fi without a password, address by DHCP")
+
+
+def pi3a(pi):                                                  # 512 MB, one USB socket, no Ethernet port; with a Full HD monitor
+    pi.run("new", "pi3a", "1920x1080")
+    pi.run("key")
+    pi.server("start", "1920x1080")
+    pi.power_on("Raspberry Pi 3 Model A+: Wi-Fi, a 1920x1080 monitor, first start of the card")
+    pi.shot("pi3a-picture")
+    pi.ssh(r"""systemd-run -q --expand-environment=no sh -c 'while sleep 0.1; do awk "/^MemAvailable/ { print int(\$2 / 1024) }" /proc/meminfo; done > /run/available'; sleep 3""")
+    pi.memory("with a server of 1920x1080, in the first start")
+    keys = pi.typed("Hello pi-7")
+    pi.say(keys == "Shift_L h e l l o space p i minus 7".split(), f"typed \"Hello pi-7\" on a keyboard behind a USB hub, the server got: {' '.join(keys)}")
+    for size in ("2560x1440", "3840x2160", "6144x3456", "2560x1440", "6144x3456"):      # what a large one needed must be free again after it
+        shown = len(re.findall(f"PICTURE on the screen.* {size} shown as", pi.log()))
+        pi.server("4k", size)
+        pi.wait("large picture", f"PICTURE on the screen.* {size} shown as", 180, shown)
+        time.sleep(1)
+        pi.run("shot", pi.dir / "look.png")
+        pixels = pi.exec("/usr/bin/python3 -I /lab/tools/compare.py /pi/shown.png /pi/sent.png 2").strip()
+        pi.say(pixels.startswith("0 of "), f"a remote screen of {size} in one large piece; {pixels}")
+        pi.memory(f"with a server of {size}", 40)
+    pi.server("4k", "7680x4320")
+    pi.wait("refusal", "7680x4320 is too large for the memory of this Pi", 180)
+    pi.message("pi3a-too-large", "is too large for the memory")
+    pi.server("start", "1920x1080")
+    pi.run("power", "off")
+    pi.power_on("Raspberry Pi 3 Model A+: second start")
+    (PROOF / "pi3a.log").write_text(pi.log())
+    pi.run("power", "off")
+    pi.run("set", "wifi_password = not the password")
+    pi.run("power", "on")
+    pi.wait("refusal", "reason=WRONG_KEY")
+    time.sleep(3)
+    pi.message("pi3a-wrong-password", "The password is wrong")
+    said = pi.log()
+    pi.run("power", "off")
+    pi.run("set", "wifi = Another name", 'wifi_password = 19" radio #1')
+    pi.run("power", "on")
+    pi.wait("waiting screen", "on the screen: .*Looking for it")
+    pi.message("pi3a-wrong-name", "correct wifi in vnc.txt on the SD card")
+    said += pi.log()
+    pi.run("power", "off")
+    pi.run("set", "wifi =", "wifi_password =", "wifi_country =")
+    pi.run("power", "on")
+    pi.wait("waiting screen", "on the screen: No network yet")
+    pi.message("pi3a-no-wifi", "fill in wifi, wifi_password and wifi_country in vnc.txt")
+    time.sleep(20)
+    said = re.findall("on the screen: (.*)", said + pi.log())
+    pi.say(len(said) > 2 and not re.search("cable|plug", " ".join(said), re.I), f"without a port, none of its {len(said)} messages speaks of a cable")
 
 
 def server(pi):
@@ -280,14 +354,10 @@ def settings(pi):
     time.sleep(1)
     gone, pixels = pi.same()
     pi.say("in the area (912, 0, 1280, 112)" in differs and gone, f"Ctrl+Alt+S shows CPU, GPU and RAM, also with view_only: {differs}; pressed again: {pixels}")
-    for _ in range(40):
-        if (who := subprocess.run([LAB / "run", "ssh", "id -un; systemctl is-active vnc-boot vnc-boot-net | xargs"], env=pi.env,
-                                  text=True, capture_output=True)).returncode == 0:
-            break
-        time.sleep(1)
-    pi.say(who.stdout.split() == ["root", "active", "active"], f"SSH with the key from the card: {' '.join(who.stdout.split()) or who.stderr.strip()}")
+    who = pi.ssh("id -un; systemctl is-active vnc-boot vnc-boot-net | xargs").split()
+    pi.say(who == ["root", "active", "active"], f"SSH with the key from the card: {' '.join(who) or 'no answer'}")
     probe = "ps -o user= -p $(pgrep -x vnc-boot | head -1); sshd -T 2>/dev/null | grep -E '^(passwordauthentication|permitrootlogin|kbdinter)'; passwd -S root pi 2>/dev/null; passwd -S pi"
-    facts = subprocess.run([LAB / "run", "ssh", probe], env=pi.env, text=True, capture_output=True).stdout.split("\n")
+    facts = pi.ssh(probe).split("\n")
     pi.say(any("passwordauthentication no" in f for f in facts), "SSH takes no password: " + "; ".join(f for f in facts if "authentication" in f or "rootlogin" in f))
     pi.say(not facts[0].startswith("root"), f"the viewer runs as the user {facts[0].strip()}, not as root")
     (PROOF / "pi3-settings.log").write_text(pi.log())
@@ -319,18 +389,33 @@ def mistake(pi):
     pi.say("ssh: off" in pi.log(), "key taken off the card: SSH is off")
 
 
-PARTS = {"start": (start, 6100), "pi4": (pi4, 6160), "wifi": (wifi, 6170), "server": (server, 6110), "cable": (cable, 6120), "settings": (settings, 6130),
-         "own": (own, 6140), "mistake": (mistake, 6150)}
-SIDE_BY_SIDE = [["wifi"], ["server"], ["settings", "own"], ["cable", "mistake"]]       # four Pis at a time, about equally long
+def cut(pi):                                                   # Raspberry Pi OS gives the card a new disk ID when it starts for the first time
+    ids = """cd /tmp; qemu-img dd -f qcow2 -O raw bs=512 count=1 if=/pi/card.qcow2 of=mbr; od -An -tx4 -j440 -N4 mbr; rm mbr
+/lab/tools/card.sh get cmdline.txt; grep -c ' resize' /pi/cmdline.txt"""
+    pi.run("new")
+    for i in range(40):                                        # each time a little later, until it has begun to write that down
+        pi.run("power", "on")
+        pi.wait("check of the card", "rootfs: clean")
+        time.sleep(i * 0.5 * SLOW)
+        pi.run("power", "off")
+        disk, resize = pi.exec(ids).split()[-2:]
+        if resize == "0":
+            break
+    pi.say(resize == "0", f"power cut {i + 1} times in the first start, the last time {i * 0.5 * SLOW:.1f} s after the check of the card, "
+                          f"which has written its new cmdline.txt; its disk ID is {disk}")
+    pi.power_on("the start after that")
+
+
+PARTS = {"start": start, "pi4": pi4, "pi3a": pi3a, "wifi": wifi, "server": server, "cable": cable, "settings": settings, "own": own, "mistake": mistake, "cut": cut}
+SIDE_BY_SIDE = [["wifi"], ["server", "cut"], ["settings", "own"], ["cable", "mistake", "pi3a"]]       # four Pis at a time, about equally long
 
 
 def part(name):
-    todo, port = PARTS[name]
-    pi = Pi(name, port)
+    pi = Pi(name, PORT + 3 * list(PARTS).index(name))          # ./run takes this port, and the second one after it
     (PROOF / f"FAILED-{name}.log").unlink(missing_ok=True)
     try:
         pi.run("rm")
-        todo(pi)
+        PARTS[name](pi)
     except Exception as e:
         pi.say(False, f"stopped: {e if isinstance(e, RuntimeError) else traceback.format_exc()}")
         (PROOF / f"FAILED-{name}.log").write_text(pi.log())

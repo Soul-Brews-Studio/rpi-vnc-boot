@@ -6,7 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define LOOKING "Looking for it. Is the name right, is it near, and does it allow WPA2?"
+#define LOOKING "Looking for it. Is it near, does it allow WPA2? Or correct wifi in vnc.txt on the SD card"
 
 static void state(const char *text)
 {
@@ -36,7 +36,7 @@ int wifi(void)
         line[strcspn(line, "\r\n")] = 0;
         say("wifi: %s", line);
         if (strstr(line, "CTRL-EVENT-CONNECTED")) state("Connected"), in = true;
-        else if (strstr(line, "reason=WRONG_KEY")) state("The password is wrong");
+        else if (strstr(line, "reason=WRONG_KEY")) state("The password is wrong. Correct wifi_password in vnc.txt on the SD card");
         else if (strstr(line, "CTRL-EVENT-SSID-TEMP-DISABLED")) state("It refuses this Pi. Is the password right?");
         else if (in && strstr(line, "CTRL-EVENT-DISCONNECTED")) state(LOOKING), in = false;
     }
