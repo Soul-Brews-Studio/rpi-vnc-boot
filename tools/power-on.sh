@@ -17,6 +17,7 @@ rm -f qmp.sock
 # What QEMU needs and a real Pi must not have:
 extra=(
   systemd.mask=fstrim.service                       # takes minutes on an emulated card
+  systemd.default_device_timeout_sec=900            # on a busy computer the card may take longer than systemd waits
 )
 cmdline=$(tr -d '\n' < cmdline.txt)
 if [ "$log" ]; then                                   # everything goes through the kernel's log: to the screen and to the serial port
