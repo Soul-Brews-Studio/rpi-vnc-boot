@@ -120,7 +120,8 @@ Pi](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/Try-it-in-the-emulato
 | [run](run), [prove](prove), [tools/](tools/) | the emulated Pi with its test computer, and the cases |
 
 [How it works](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/How-it-works), from the official image to the picture.
-The same without Linux: [rpi-vnc-baremetal](https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal).
+Two smaller relatives, both with a desktop of their own and neither with encryption: [rpi-vnc-openwrt](https://github.com/Soul-Brews-Studio/rpi-vnc-openwrt),
+a 13 MB card with OpenWrt, and [rpi-vnc-baremetal](https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal), without any Linux.
 
 ## Licence
 
