@@ -22,7 +22,8 @@ This is the screen of an emulated Raspberry Pi 4 Model B: the test computer's pi
 | Raspberry Pi 3 Model A+ | 512 MB | Wi-Fi |
 | Raspberry Pi 4 Model B | 2 GB | cable, Wi-Fi |
 
-The Wi-Fi there is a simulated radio, not the Wi-Fi chip of a Pi.
+The Wi-Fi there is a simulated radio, not the Wi-Fi chip of a Pi. The 512 MB of the 3 Model A+ were enough for a remote screen of
+6144x3456 on a 1920x1080 monitor; a screen that is too large for the memory is refused with a message.
 [What is still unproven on a real Pi](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested#not-proven-until-it-runs-on-a-real-pi)
 
 ## Write the card
