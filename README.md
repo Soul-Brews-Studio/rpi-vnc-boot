@@ -3,15 +3,45 @@
 A Raspberry Pi that is only a screen. Power on, and it shows the screen of another computer (VNC): no login, no desktop, no
 keyboard needed.
 
+<p align="center"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/power-on.gif" width="100%" alt="Power on: the messages of the start, then the screen of the other computer"></p>
+<p align="center"><sub><b>Power on, and it finds the other computer.</b> 6x speed, on an emulated Raspberry Pi 4, with the messages of the start switched on (a normal card does not show them)</sub></p>
+
+<table>
+<tr>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/work.gif" width="100%" alt="Typing and drawing a cat on the remote computer"><br><sub><b>Work on the other computer</b> with mouse and keyboard (2.5x speed)</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/panel-on-off.gif" width="100%" alt="A panel with processor, graphics, memory and network"><br><sub><b>Ctrl+Alt+S:</b> what the Pi itself is doing</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/proof/virt-no-cable.png" width="100%" alt="Message: no network cable"><br><sub>No cable: it says so, and goes on by itself when there is one</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/server-down.png" width="100%" alt="Message: the server is not there"><br><sub>The other computer shares no screen: it waits and tries again</sub></td>
+</tr>
+</table>
+
+<details>
+<summary><b>More pictures</b></summary>
+
+<table>
+<tr>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/remote.png" width="100%" alt="The remote test desktop"><br><sub>The screen of the test computer, as the Pi shows it</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/gallery/panel.png" width="100%" alt="The panel"><br><sub>The panel</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/proof/pi4-wifi-wrong-password.png" width="100%" alt="Message: wrong Wi-Fi password"><br><sub>The Wi-Fi refuses the password</sub></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/proof/pi3-mistake-in-vnc-txt.png" width="100%" alt="Message: a mistake in vnc.txt"><br><sub>A mistake in the settings</sub></td>
+</tr>
+</table>
+
+</details>
+
+Everything here was recorded on emulated Raspberry Pis (QEMU), with our own test computer as the other one.
+
 - It is Raspberry Pi OS Lite (64-bit) with one small program added. The program draws straight on the monitor.
 - It **finds the computer by itself** on the network, or takes the one named in `vnc.txt` on the SD card.
 - **Network cable or Wi-Fi.** The cable needs no settings. For Wi-Fi write its name, password and country into `vnc.txt`.
 - **One image** for the 64-bit models, also for those without an Ethernet port, like the Raspberry Pi 3 Model A+: they need Wi-Fi.
 - With no network, no server, or a server that restarts, it shows why it waits and its own address, and goes on by itself.
 
-![The screen of the test computer on an emulated Raspberry Pi 4](https://raw.githubusercontent.com/wiki/Soul-Brews-Studio/rpi-vnc-boot/proof/pi4-picture.png)
-
-This is the screen of an emulated Raspberry Pi 4 Model B: the test computer's picture, no pixel different.
+The picture on the Pi was compared with the test computer's own screen: no pixel different.
 [The cases, with pictures and logs](https://github.com/Soul-Brews-Studio/rpi-vnc-boot/wiki/What-was-tested)
 
 **So far it has run in an emulator only, never on a real Pi of any model.** There:
