@@ -97,10 +97,13 @@ def hangs():                                                   # the desktop doe
     p.says("the server stopped answering", 15)
     s.frozen = False; p.says("the picture of", 10, 1); p.off()
 
-    s.stop(); s = Server(1280, 720, pieces=40); p = Pi(net="1 1 0 0 -", slow="2"); p.says("No network cable", 30)       # nor does the connection
-    p.net("1 1 0 1 127.0.0.1"); wait(lambda: s.took, 60)
-    check(s.took and s.took < 3, f"where the desktop takes two seconds to draw, nothing waits for it: log-in and picture in {s.took or 99:.1f} s", p.log())
+
+def slow():                                                    # a small processor needs seconds to draw the desktop
+    s = Server(1280, 720, pieces=40); p = Pi(net="1 1 0 0 -", slow="2"); p.says("No network cable", 30); p.net("1 1 0 1 127.0.0.1")
+    wait(lambda: s.took, 60); check(s.took and s.took < 3, f"where that takes 2 s, the connection does not wait for it: log-in and picture in {s.took or 99:.1f} s", p.log())
     p.says("PICTURE", 20); p.off()
+    p = Pi(card="server = 127.0.0.1\ndesktop = yes\n", slow="7"); p.says("connected to", 60); time.sleep(32)
+    check(s.logins == 2 and "ended after" not in p.log(), "where that takes 7 s, a server that has nothing to say is not taken for a dead one", p.log()); p.off()
 
 
 def encrypted():                                               # a real server with TLS. Two threads send there, and a third party holds a lock

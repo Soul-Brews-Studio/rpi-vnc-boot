@@ -533,19 +533,21 @@ void remote_go_to(const struct found *f)
     hang_up("another server was chosen");
 }
 
-void remote_watch(void)
+void remote_watch(void)                                        // once a second, but less often where the desktop takes long to draw
 {
-    static int offline;
+    static int offline, unanswered;
     const struct net *n = &remote.net;
     if (dialled && now() - dialled > 20) hang_up("it takes too long to log in");
     // A picture that runs over one card goes on when the other one has an address, too
     offline = !vnc || (n->cable && *n->address && net_still_ours(line)) ? 0 : offline + 1;
     if (!vnc) return;
     const double silence = now() - heard;
+    if (heard >= asked) unanswered = 0;
     if (offline >= 3) hang_up(n->cable ? "this Pi lost its address" : *conf->wifi ? "the network is gone" : "the network cable is out");
-    else if (silence > 12) hang_up("the server stopped answering");
+    else if (silence > 12 && unanswered > 1) hang_up("the server stopped answering");
     else if (silence > 4 && now() - asked > 4) {               // nothing moves on its screen, or it is gone: ask for one pixel
         asked = now();
+        unanswered++;
         if (!SendFramebufferUpdateRequest(vnc, 0, 0, 1, 1, FALSE)) hang_up("the server takes nothing any more");
     }
 }
