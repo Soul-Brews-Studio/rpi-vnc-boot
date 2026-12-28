@@ -1,537 +1,576 @@
-// The viewer. One loop: once a second it looks at the monitor, the input devices, the cable and the server; in between it
-// draws what the server sends. Whatever breaks, it goes back to the waiting screen and tries again. It never gives up.
+// The main loop: it has the monitor, the keyboard and the mouse. The monitor shows the desktop of Cat Lab OS or the remote screen. The
+// connection does not depend on that (remote.c): while the desktop is there, the remote picture is kept up to date in memory, so that it
+// is there at once. Once a second it looks at the monitor, the input devices, the network and the server.
 #include "vnc-boot.h"
-#include <arpa/inet.h>
-#include <ctype.h>
-#include <dlfcn.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <gcrypt.h>
 #include <linux/kd.h>
-#include <malloc.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <rfb/rfbclient.h>
+#include <math.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/eventfd.h>
 #include <sys/ioctl.h>
-#include <sys/socket.h>
-#include <sys/time.h>
 #include <unistd.h>
 
 static const struct config *conf;
 static struct screen screen = { .fd = -1 };
+static struct canvas monitor;                                  // the same pixels, for the desktop. No pixels: there is no monitor now
 static struct scale scale;
-static int left, top;                                          // of the picture on the monitor
-static rfbClient *vnc;                                         // NULL: no connection
-static uint32_t *picture;                                      // the server's screen as it sent it
-static char server[160], reason[200], library[200];            // whom we show, why we do not, the last word of libvncclient
-static char told[500];                                         // what the waiting screen said last
-static double heard, asked, retry, since;                      // the server's last sign of life, our question for one, next try
-static bool drawn, wants_password;                             // drawn: the picture is on the monitor, no longer the message
+static int left, top;                                          // of the remote picture on the monitor
+static bool drawn;                                             // the monitor shows the remote screen, and not the desktop
+static bool resized;                                           // ... which has another size now: until all of it is there, the old picture stays
 static bool stats;                                             // the panel is on
-static long missing;                                           // pixels the first picture still lacks
+static struct load load;
+static unsigned rate;                                          // KB/s from the server
+static enum { STAY, COMES, ASKED } wish;                       // the remote screen: not now; as soon as it is ready; and somebody waits for it
+static bool picked;                                            // somebody has clicked on a server
+static struct { int x, y, buttons; } told_server;              // of the mouse, the last time
 
-// ---- the monitor: the picture or the message, and on top of it the panel
+static struct desk desk;
+static struct shell shell;
+static struct found listed[SERVERS + 1];                       // the servers on the desktop, as somebody sees them who clicks
+static struct canvas still, behind;                            // the desktop without what moves; and only what is behind the first window
+static bool there;                                             // the desktop is on the monitor, and somebody can click on it
+static bool starting, begun;                                   // the first seconds: the cat, and not yet the desktop; and it is on the monitor
+static bool news = true;                                       // the desktop should say something new
+static double began;                                           // this program
+static bool set_up;                                            // there was no mistake in vnc.txt, so the network is as it says. The keyboard is tried later
+static char told[600];                                         // what the desktop said last
+static int bell = -1;                                          // the other threads ring it: see view_news
 
-static char stats_lines[STATS_LINES][STATS_WIDTH + 1];
+void view_news(void) { eventfd_write(bell, 1); }
 
-static struct rect panel(void)
+// ---- the remote screen, and on top of it the panel
+
+static struct rect panel(void)                                 // it is made of glass: first what is behind it
 {
-    const char *all[STATS_LINES];
-    for (int i = 0; i < STATS_LINES; i++) all[i] = stats_lines[i];
-    return screen_panel(&screen, STATS_WIDTH, all, STATS_LINES);
+    const struct rect r = desk_panel_place(&monitor);
+    for (int y = r.y; y < r.y + r.h; y++) memset(screen.px + (size_t)y * screen.w + r.x, 0, r.w * sizeof *screen.px);
+    const int x = (long)(r.x - left) * remote.w / scale.dw - 1, right = (long)(r.x + r.w - left) * remote.w / scale.dw + 2;
+    const int y = (long)(r.y - top) * remote.h / scale.dh - 1, end = (long)(r.y + r.h - top) * remote.h / scale.dh + 2;
+    scale_draw(&scale, remote.picture, screen.px + (size_t)top * screen.w + left, screen.w, (struct rect){ x, y, right - x, end - y });
+    desk_panel(&monitor, &load);
+    return r;
 }
 
-static void show(int x, int y, int w, int h)                   // the panel is in px before anything is shown: no flicker
+static void show(struct rect r)                                // the panel is in it before anybody sees it: no blinking
 {
-    if (stats) panel();
-    screen_show(&screen, x, y, w, h);
+    const struct rect p = desk_panel_place(&monitor);
+    if (stats && r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h) panel();
+    screen_show(&screen, r.x, r.y, r.w, r.h);
 }
 
-// ---- called by libvncclient
-
-static void library_says(const char *fmt, ...)
+static void show_all(void)
 {
-    va_list a;
-    va_start(a, fmt);
-    vsnprintf(library, sizeof library, fmt, a);
-    va_end(a);
-    library[strcspn(library, "\r\n")] = 0;
-    if (getenv("VNC_BOOT_DEBUG")) say("libvncclient: %s", library);
+    memset(screen.px, 0, (size_t)screen.w * screen.h * sizeof *screen.px);
+    scale_draw(&scale, remote.picture, screen.px + (size_t)top * screen.w + left, screen.w, (struct rect){ 0, 0, remote.w, remote.h });
+    show((struct rect){ 0, 0, screen.w, screen.h });
 }
 
-static void show_all(void)                                     // the first picture; or it, or the monitor, has a new size
+static bool shows_all(void) { return drawn && !resized && remote.complete && screen.px; }
+
+static void fit(void)                                          // the remote screen into this monitor
 {
-    if (!screen.px) return;                                    // no monitor now; all of it is drawn when there is one again
-    scale_init(&scale, vnc->width, vnc->height, screen.w, screen.h);
+    if (!remote.picture || !screen.px) return;
+    scale_init(&scale, remote.w, remote.h, screen.w, screen.h);
     left = (screen.w - scale.dw) / 2;
     top = (screen.h - scale.dh) / 2;
-    memset(screen.px, 0, (size_t)screen.w * screen.h * sizeof *screen.px);
-    scale_draw(&scale, picture, screen.px + (size_t)top * screen.w + left, screen.w, (struct rect){ 0, 0, vnc->width, vnc->height });
-    show(0, 0, screen.w, screen.h);
 }
 
-static rfbBool new_size(rfbClient *c)
+void view_resized(void)
 {
-    if (c->width < 1 || c->height < 1) {
-        library_says("its screen has no size (%dx%d)", c->width, c->height);
-        return FALSE;
-    }
-    free(picture);
-    picture = NULL;
-    c->frameBuffer = NULL;
-    malloc_trim(0);                                            // else malloc keeps some of it, and the next large screen is refused
-    // 4 bytes for each pixel here, and up to 8 while libvncclient unpacks a screen that comes in one piece
-    long total, available;
-    memory(&total, &available);
-    if ((long)c->width * c->height > available * 1024 / 12) {
-        library_says("its screen of %dx%d is too large for the memory of this Pi", c->width, c->height);
-        return FALSE;
-    }
-    picture = calloc((size_t)c->width * c->height, sizeof *picture);
-    c->frameBuffer = (uint8_t *)picture;
-    if (!picture) return FALSE;
-    vnc = c;
-    missing = (long)c->width * c->height;
-    if (drawn) show_all();
-    return TRUE;
+    resized = true;
+    fit();
 }
 
-static void new_pixels(rfbClient *c, int x, int y, int w, int h)
+void view_pixels(struct rect r)
 {
-    (void)c;
-    if (!drawn) {                                              // until the first picture is complete the message stays: no blinking
-        missing -= (long)w * h;
-        return;
-    }
-    if (!screen.px) return;
-    struct rect r = scale_draw(&scale, picture, screen.px + (size_t)top * screen.w + left, screen.w, (struct rect){ x, y, w, h });
-    show(left + r.x, top + r.y, r.w, r.h);
+    if (!shows_all()) return;
+    r = scale_draw(&scale, remote.picture, screen.px + (size_t)top * screen.w + left, screen.w, r);
+    show((struct rect){ left + r.x, top + r.y, r.w, r.h });
 }
 
-static void all_pixels(rfbClient *c)
+// ---- the desktop. It belongs to the main loop alone, so what takes long is done while the others have their turn: a small processor needs a
+//      second or more to draw all of it, and each piece of a picture that comes in would wait for that
+
+static bool connected(void) { return remote.ready && !remote.another; }        // to the one that we want: the last one may need a moment to end
+
+static const struct canvas *wall(int step, bool trouble)       // a picture for what goes on
 {
-    if (drawn || !screen.px || (missing > 0 && now() - since < 5)) return;
+    extern const uint8_t art_cable[], art_look[], art_connect[], art_alone[], art_end[];
+    static const struct { const uint8_t *at, *end; } art[] = { { art_cable, art_look }, { art_look, art_connect }, { art_connect, art_alone },
+                                                               { art_alone, art_end } };
+    static struct canvas ready;                                // only one of them is in memory: a Pi with 512 MB has better use for it
+    static int which = -1;
+    const int i = desk.wireless ? 3 : step >= 3 ? 2 : step == 0 && trouble ? 0 : 1;    // the others show a network port, or a cable
+    if (which != i || ready.w != screen.w || ready.h != screen.h) {
+        if (ready.w != screen.w || ready.h != screen.h) {
+            free(ready.px);
+            ready = (struct canvas){ malloc((size_t)screen.w * screen.h * sizeof *ready.px), screen.w, screen.h };
+        }
+        your_turn();
+        if (ready.px && !paint_picture(&ready, art[i].at, art[i].end - art[i].at)) free(ready.px), ready.px = NULL;
+        my_turn();
+        which = i;
+        shell.all = true;
+    }
+    return ready.px ? &ready : NULL;
+}
+
+static void show_parts(const struct rect r[DESK_MOVES])
+{
+    for (int i = 0; i < DESK_MOVES; i++) if (r[i].w) screen_show(&screen, r[i].x, r[i].y, r[i].w, r[i].h);
+}
+
+static unsigned clock_ms(void) { return (unsigned long long)(now() * 1000); }
+
+static void move(void)                                         // several times a second while something goes on, and for each move of the mouse
+{
+    struct rect r[DESK_MOVES] = { { 0, 0, screen.w, screen.h } };
+    your_turn();
+    if (starting) {
+        desk_start(&monitor, (now() - began) * 1000, !begun);
+        begun = true;                                          // from now on only the bar grows
+    } else {
+        desk_move(&monitor, &still, &desk, &shell, clock_ms(), r);
+    }
+    show_parts(r);
+    my_turn();
+}
+
+static void paint(void)                                        // all of the desktop
+{
+    struct rect r[DESK_MOVES];
+    your_turn();
+    if (still.px && behind.px) {
+        desk_draw(&still, &behind, &desk, &shell);
+        memcpy(screen.px, still.px, (size_t)screen.w * screen.h * sizeof *still.px);
+        desk_move(&monitor, &still, &desk, &shell, clock_ms(), r);
+    } else {                                                   // no memory: then nothing moves, and nobody can click
+        shell.all = true;
+        desk_draw(&monitor, &monitor, &desk, &shell);
+    }
+    screen_show(&screen, 0, 0, screen.w, screen.h);
+    my_turn();
+}
+
+static void list_servers(void)
+{
+    desk.servers = listed;
+    desk.current = -1;
+    desk.count = remote.seen_count;
+    memcpy(listed, remote.seen, remote.seen_count * sizeof *listed);
+    bool known = !remote.home.port;                            // the one in vnc.txt, too: so that somebody can come back to it
+    for (int i = 0; i < remote.seen_count; i++) known |= same_server(&listed[i], &remote.home);
+    if (!known) listed[desk.count++] = remote.home;
+    for (int i = 0; connected() && i < desk.count; i++) if (same_server(&listed[i], &remote.chosen)) desk.current = i;
+}
+
+static const char *wifi_state(const struct net *n)             // why this Pi is not in the Wi-Fi network
+{
+    static char why[100];
+    *why = 0;
+    FILE *f = fopen(WIFI_STATE, "r");
+    if (f) {
+        if (fgets(why, sizeof why, f)) why[strcspn(why, "\n")] = 0;
+        fclose(f);
+    }
+    return n->radio && *why ? why : now() - began < 30 ? "Waiting for the Wi-Fi card of this Pi" : "This Pi has no Wi-Fi card that works";
+}
+
+static void line(const char *fmt, ...)
+{
+    static char lines[WAITING_LINES][240];
+    va_list a;
+    if (desk.words.count == WAITING_LINES) return;
+    va_start(a, fmt);
+    vsnprintf(lines[desk.words.count], sizeof *lines, fmt, a);
+    va_end(a);
+    desk.words.lines[desk.words.count] = lines[desk.words.count];
+    desk.words.count++;
+}
+
+static void words(const struct net *n)                         // what this Pi is waiting for, and what somebody can do about it
+{
+    const char *const port = n->radio ? "Plug a cable into the Ethernet port, or fill in wifi in vnc.txt" : "Plug a cable into the Ethernet port";
+    const char *title, *why = *conf->wifi && !n->cable && set_up ? wifi_state(n) : "";
+    const bool no_card = !strncmp(why, "This Pi has no", 14);
+    const bool wrong = no_card || !strncmp(why, "The password", 12) || !strncmp(why, "It refuses", 10);
+    desk.words = (struct waiting){ .step = !n->cable ? 0 : !*n->address ? 1 : !connected() ? 2 : !remote.complete ? 3 : 4 };
+    if (*conf->error) {
+        title = "The settings file has a mistake";
+        desk.words.trouble = STUCK;
+        line("%s", conf->error);
+        line(" ");
+        line("Put the SD card into a computer, correct vnc.txt, and start again");
+    } else if (*conf->wifi && !n->cable) {
+        title = "No network yet";
+        desk.words.trouble = wrong ? STUCK : now() - remote.since > 20 ? AGAIN : NO_TROUBLE;
+        line("Wi-Fi \"%s\"", conf->wifi);
+        line("%s", why);
+        if (!*conf->wifi_password) line("wifi_password is empty: that is right only for a Wi-Fi without one");
+        if (n->wired) line("A network cable works too");
+    } else if (!n->wired && !n->cable) {
+        title = "No network yet";
+        desk.words.trouble = STUCK;
+        line("This Pi has no Ethernet port that works, so it needs Wi-Fi");
+        line(" ");
+        line("Put the SD card into a computer, fill in wifi, wifi_password and wifi_country in vnc.txt, and start again");
+    } else if (n->off) {
+        title = "Waiting for the network";
+        line("The Ethernet port is not switched on yet");
+    } else if (!n->cable) {
+        title = "No network cable";
+        desk.words.trouble = STUCK;
+        line("%s", port);
+    } else if (!*n->address) {
+        title = "Waiting for a network address";
+        line("The %s; the network has not given this Pi an address yet", n->wifi ? "Wi-Fi is connected" : "cable is in");
+    } else if (connected()) {
+        title = "Connected";
+        line("%s", remote.server);
+        line(remote.complete ? "Its picture is ready" : "Its first picture is on the way");
+    } else {
+        title = *remote.server ? "Waiting for the remote screen" : "Looking for a screen to show";
+        desk.words.trouble = *remote.reason ? AGAIN : NO_TROUBLE;
+        if (*remote.server) line("%s", remote.server);
+        line("%s", *remote.reason ? remote.reason : *remote.server ? "Connecting" : "Asking the network for VNC servers");
+    }
+    desk.words.title = title;
+
+    // The same for the window of the network alone: short, because it has its place beside the dock
+    desk.online = n->cable;
+    desk.wireless = n->cable ? n->wifi : *conf->wifi || !n->wired;
+    desk.network[1] = desk.network[2] = "";
+    if (!desk.wireless) {
+        desk.network[0] = n->cable ? "The cable is in" : n->off ? "The port is not switched on yet" : "No network cable";
+        desk.network[1] = n->cable ? "The Ethernet port works" : n->off ? "" : port;
+    } else if (!set_up) {
+        desk.network[0] = "The Wi-Fi is off";
+        desk.network[1] = "Something is wrong with vnc.txt. The window \"Remote screen\" says what";
+    } else if (!*conf->wifi) {
+        desk.network[0] = "The Wi-Fi is not set up yet";
+        desk.network[1] = "Fill in wifi, wifi_password and wifi_country in vnc.txt on the SD card";
+    } else {
+        desk.network[0] = n->cable ? "In the Wi-Fi network" : "Not in the Wi-Fi network";
+        desk.network[1] = conf->wifi;
+        desk.network[2] = n->cable ? "" : no_card ? why : wrong ? "The usual reason is a wrong password in vnc.txt" : "Is it switched on, and near enough?";
+    }
+}
+
+static struct canvas empty(void)
+{
+    const struct canvas c = { malloc((size_t)screen.w * screen.h * sizeof *c.px), screen.w, screen.h };
+    return c;
+}
+
+static void waiting(void)                                      // the desktop with all that is new
+{
+    static struct net n;
+    static char name[sizeof remote.name];
+    static double on;                                          // since when the network port is switched on
+    n = remote.net;
+    // A network card needs some seconds to say that there is a cable, or a Wi-Fi. Until then nothing is wrong, and the cat is there
+    if (n.off) on = now();
+    const bool early = now() - began < 5 || (n.wired && !n.cable && !*conf->wifi && now() - on < 5 && now() - began < 20);
+    starting = starting && early && !*n.address && !*conf->error;
+    news = false;
+    if (starting) return move();
+    words(&n);
+    if (!still.px) still = empty();
+    if (!behind.px) behind = empty();
+    desk.address = n.address;
+    desk.seconds = now() - remote.since;
+    desk.fixed = set_up && strcasecmp(conf->address, "dhcp") && n.wifi == !!*conf->wifi;             // see setup.c: it is for one card
+    desk.received = remote_received();
+    desk.rate = rate;
+    desk.looking = remote.look;
+    desk.nobody = remote.nobody;
+    desk.connected = connected();
+    desk.ready = connected() && remote.complete;
+    desk.view_only = conf->view_only;
+    desk.mistake = *conf->error;
+    snprintf(name, sizeof name, "%s", connected() ? remote.name : "");
+    desk.name = name;
+    desk.w = remote.w;
+    desk.h = remote.h;
+    desk.load = stats ? &load : NULL;
+    list_servers();
+    desk.wall = wall(desk.words.step, desk.words.trouble == STUCK);                    // after all that comes from the others
+    shell_news(&shell);
+    int x, y;
+    shell.pointer = input_pointer(&x, &y);
+    shell_pointer(&shell, &desk, x, y, there ? shell.buttons : 0);                     // something else may be under it now
+    paint();
+    there = still.px && behind.px;
+    char said[sizeof told];                                    // the log has the words, too: once, and when they are really there
+    int size = snprintf(said, sizeof said, "%s:", desk.words.title);
+    for (int i = 0; i < desk.words.count && size < (int)sizeof said; i++)
+        if (strcmp(desk.words.lines[i], " ")) size += snprintf(said + size, sizeof said - size, " %s", desk.words.lines[i]);
+    if (strcmp(said, told)) say("on the screen: %s", strcpy(told, said));
+}
+
+// ---- from one to the other
+
+static bool controls(void) { return drawn && remote.ready && !conf->view_only; }
+
+static void tell_server(int x, int y, int buttons)
+{
+    if (!scale.dw) return;
+    told_server.x = (long)(x - left) * remote.w / scale.dw;
+    told_server.y = (long)(y - top) * remote.h / scale.dh;
+    told_server.buttons = buttons;
+    remote_pointer(told_server.x, told_server.y, buttons);
+}
+
+static void let_go(void)                                       // before the monitor shows something else
+{
+    input_let_go();
+    if (controls() && told_server.buttons) remote_pointer(told_server.x, told_server.y, 0);
+    told_server.buttons = 0;
+}
+
+static void show_remote(void)
+{
+    const bool desktop = !drawn, by_hand = desktop && wish == ASKED;
+    if (desktop) let_go();
     drawn = true;
+    there = starting = picked = resized = false;
+    wish = COMES;                                              // when this connection ends, the next one shows its picture, too
     *told = 0;
     show_all();
-    say("PICTURE on the screen: %s, \"%s\", %dx%d shown as %dx%d", server, c->desktopName, c->width, c->height, scale.dw, scale.dh);
+    if (desktop) input_go_on(0.5);                             // a second click on "Show it" is not for the other computer
+    say("PICTURE on the screen: %s, \"%s\", %dx%d shown as %dx%d", remote.server, remote.name, remote.w, remote.h, scale.dw, scale.dh);
+    int x, y;
+    if (input_pointer(&x, &y) && by_hand && controls()) tell_server(x, y, 0);          // its pointer comes to the hand
 }
 
-static char *password(rfbClient *c)
+static bool shows_itself(void)
 {
-    (void)c;
-    wants_password = true;
-    return strdup(conf->password);
+    return wish != STAY && !shell.buttons;                     // never while somebody drags a window
 }
 
-static rfbCredential *credential(rfbClient *c, int type)
+static void look_at_remote(void)                               // it may have changed while the others had their turn
 {
-    // Not without an account in vnc.txt, and not to a server that wants it unencrypted
-    if (type != rfbCredentialTypeUser || !*conf->user || c->subAuthScheme == rfbVeNCryptPlain) return NULL;
-    wants_password = true;
-    rfbCredential *k = calloc(1, sizeof *k);
-    k->userCredential.username = strdup(conf->user);
-    k->userCredential.password = strdup(conf->password);
-    return k;
-}
-
-// ---- connection
-
-static void drop(const char *why)
-{
-    if (!vnc) return;
-    say("connection to %s ended after %.0f s: %s", server, now() - since, why);
-    snprintf(reason, sizeof reason, "%c%s", toupper(*why), why + 1);
-    vnc->frameBuffer = NULL;
-    rfbClientCleanup(vnc);
-    vnc = NULL;
-    drawn = false;
-    since = now();
-    retry = now() + 1;
-}
-
-static int dial(const char *host, int port)
-{
-    struct addrinfo hints = { .ai_socktype = SOCK_STREAM }, *all;
-    char service[8];
-    snprintf(service, sizeof service, "%d", port);
-    int e = getaddrinfo(host, service, &hints, &all), fd = -1;
-    if (e) {
-        snprintf(reason, sizeof reason, "%s: %s", host, gai_strerror(e));
-        return -1;
+    if (drawn && !remote.ready) {                              // the desktop says why
+        let_go();
+        drawn = false;
+        news = true;
+        input_go_on(1);                                        // who works there needs a moment to see it
     }
-    for (struct addrinfo *a = all; a && fd < 0; a = a->ai_next) {
-        fd = socket(a->ai_family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-        if (fd < 0) continue;
-        e = connect(fd, a->ai_addr, a->ai_addrlen) ? errno : 0;
-        if (e == EINPROGRESS) {
-            struct pollfd p = { .fd = fd, .events = POLLOUT };
-            socklen_t size = sizeof e;
-            if (poll(&p, 1, 3000) <= 0) e = ETIMEDOUT;
-            else getsockopt(fd, SOL_SOCKET, SO_ERROR, &e, &size);
-        }
-        if (e) {
-            snprintf(reason, sizeof reason, "%s", e == ECONNREFUSED ? "The computer is there, but no VNC server runs on it" :
-                     e == ETIMEDOUT || e == EHOSTUNREACH ? "Nothing answers at this address" : strerror(e));
-            close(fd);
-            fd = -1;
-        }
+    if (remote.failed) {
+        if (wish == ASKED) wish = picked ? STAY : COMES;       // who chose a server reads why, and may go on with something else
+        picked = remote.failed = false;
+        news = true;
     }
-    freeaddrinfo(all);
-    if (fd < 0) return -1;
-    // Wait inside read() for the rest of a large picture. libvncclient would count every pause between two pieces as a
-    // tenth of a second, however short, and give up a 4K picture after one second. So: 10 waits of 1 second without any data.
-    struct timeval wait = { .tv_sec = 1 };
-    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK);
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
-    // A cable that is pulled somewhere on the way says nothing. These find out in about 11 seconds.
-    int yes = 1, idle = 5, every = 2, times = 3;
-    unsigned unanswered = 10000;
-    setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &yes, sizeof yes);
-    setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof idle);
-    setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &every, sizeof every);
-    setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &times, sizeof times);
-    setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &unanswered, sizeof unanswered);
-    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof yes);
-    return fd;
+    if (!screen.px || !connected() || !remote.complete) return;
+    static double ready;                                       // for which connection the log has the next words already
+    if (drawn ? resized : shows_itself()) show_remote();
+    else if (!drawn && ready != remote.since) say("the picture of %s is ready, \"%s\", %dx%d", remote.server, remote.name, remote.w, remote.h);
+    ready = remote.since;
 }
 
-static bool same_name(const char *a, const char *b)            // a Mac calls itself "Anna’s Mac"; people type "Anna's Mac"
-{
-    for (;; a++, b++) {
-        bool curly_a = !strncmp(a, "\u2019", 3), curly_b = !strncmp(b, "\u2019", 3);
-        if ((curly_a ? '\'' : tolower((unsigned char)*a)) != (curly_b ? '\'' : tolower((unsigned char)*b))) return false;
-        if (!*a) return true;
-        a += curly_a ? 2 : 0;
-        b += curly_b ? 2 : 0;
-    }
-}
+// ---- keyboard and mouse
 
-static bool choose(const struct net *n, char *host, size_t size, int *port)   // vnc.txt names a server, or says "find"
+static void measure(void)
 {
-    if (strncasecmp(conf->server, "find", 4) || (conf->server[4] && conf->server[4] != ' ')) {
-        snprintf(host, size, "%s", conf->server);
-        *port = conf->port;
-        snprintf(server, sizeof server, "%s:%d", host, *port);
-        return true;
-    }
-    const char *name = conf->server + 4 + strspn(conf->server + 4, " ");
-    struct found f[16];
-    int count = find_servers(f, 16, n, 1200);
-    for (int i = 0; i < count; i++) {
-        if (*name && !same_name(name, f[i].name)) continue;
-        snprintf(host, size, "%s", f[i].host);
-        *port = f[i].port;
-        snprintf(server, sizeof server, "%s (%s:%d)", f[i].name, host, *port);
-        return true;
-    }
-    *server = 0;
-    if (count) snprintf(reason, sizeof reason, "There is \"%s\", but not \"%s\"", f[0].name, name);
-    else snprintf(reason, sizeof reason, "No VNC server has announced itself on this network yet. Not every one does that: then write its address into vnc.txt");
-    return false;
-}
-
-// The library sends everything through this function, and finds ours first. We only change its list of encodings: it always asks for
-// "ExtendedDesktopSize" (-308), but ignores a new size that QEMU and wayvnc announce in it, and then the connection breaks. They all
-// know the plain "DesktopSize" (-223) too.
-rfbBool WriteToRFBServer(rfbClient *c, const char *out, unsigned n)
-{
-    static rfbBool (*library_write)(rfbClient *, const char *, unsigned);
-    if (!library_write) *(void **)&library_write = dlsym(RTLD_NEXT, "WriteToRFBServer");
-    int32_t list[64];
-    if (n >= 8 && n <= sizeof list && n % 4 == 0 && out[0] == rfbSetEncodings && n / 4 - 1 == (unsigned)((uint8_t)out[2] << 8 | (uint8_t)out[3])) {
-        memcpy(list, out, n);
-        for (unsigned i = 1; i < n / 4; i++)
-            if (list[i] == (int32_t)htonl(-308)) list[i] = htonl(-223);
-        out = (char *)list;
-    }
-    return library_write(c, out, n);
-}
-
-// The same for what comes in. libvncclient decodes whatever a server sends, asked for or not, and its decoder for TRLE (15) writes past
-// its memory when the server wants that (0.9.15). We never ask for TRLE: whoever sends the head of such a piece gets no further.
-rfbBool ReadFromRFBServer(rfbClient *c, char *out, unsigned n)
-{
-    static rfbBool (*library_read)(rfbClient *, char *, unsigned);
-    if (!library_read) *(void **)&library_read = dlsym(RTLD_NEXT, "ReadFromRFBServer");
-    if (!library_read(c, out, n)) return FALSE;
-    if (n == sz_rfbFramebufferUpdateRectHeader && !memcmp(out + 8, "\0\0\0\x0f", 4)) {
-        library_says("it sends a kind of picture that we did not ask for (TRLE)");
-        return FALSE;
-    }
-    return TRUE;
-}
-
-static void connect_now(const struct net *n)
-{
-    char host[128], before[sizeof reason];
-    int port;
-    snprintf(before, sizeof before, "%s", reason);
-    retry = now() + 2;
-    wants_password = false;
-    int fd = choose(n, host, sizeof host, &port) ? dial(host, port) : -1;
-    if (fd >= 0) {
-        rfbClient *c = rfbGetClient(8, 3, 4);
-        static uint32_t with_user[] = { rfbARD, rfbVeNCrypt, rfbTLS, rfbVncAuth, rfbNoAuth, 0 };
-        SetClientAuthSchemes(c, *conf->user ? with_user : with_user + 1, -1);   // a Mac offers its accounts first
-        c->format.redShift = 16, c->format.greenShift = 8, c->format.blueShift = 0;
-        c->serverHost = strdup(host);
-        c->serverPort = port;
-        c->sock = fd;
-        c->listenSpecified = TRUE;                             // "the connection is there already"
-        c->programName = "vnc-boot";
-        c->canHandleNewFBSize = TRUE;
-        c->readTimeout = 1;                                    // see dial(): 10 waits
-        c->appData.shareDesktop = TRUE;
-        c->appData.viewOnly = conf->view_only;
-        c->appData.enableJPEG = FALSE;                         // on a cable there is room for the exact picture
-        c->appData.compressLevel = 1;
-        c->appData.useRemoteCursor = FALSE;                    // the server draws its own cursor into the picture
-        c->MallocFrameBuffer = new_size;
-        c->GotFrameBufferUpdate = new_pixels;
-        c->FinishedFrameBufferUpdate = all_pixels;
-        c->GetPassword = password;
-        c->GetCredential = credential;
-        *library = 0;
-        if (rfbInitClient(c, NULL, NULL)) {                    // on failure it has freed c already
-            vnc = c;
-            heard = asked = since = now();
-            *reason = 0;
-            say("connected to %s, \"%s\"%s", server, c->desktopName, conf->view_only ? ", view only" : "");
-            return;
-        }
-        vnc = NULL;
-        if (wants_password) {
-            snprintf(reason, sizeof reason, *conf->password ? "The server does not accept the password in vnc.txt"
-                                                            : "The server wants a password; put it into vnc.txt");
-            retry = now() + 30;                                // many servers lock out who tries too often
-        } else if (!*conf->user && (strstr(library, ": 30") || strstr(library, ", 30"))) {     // the ways to log in that it offers
-            snprintf(reason, sizeof reason, "It wants an account, as a Mac does: fill in user and password in vnc.txt");
-        } else if (strstr(library, "too large")) {
-            snprintf(reason, sizeof reason, "%c%s", toupper(*library), library + 1);
-        } else {
-            snprintf(reason, sizeof reason, "It does not speak VNC with us: %s", *library ? library : "it closed the connection");
-        }
-    }
-    if (strcmp(before, reason)) say("no picture: %s%s%s", *server ? server : "", *server ? ": " : "", reason);
-}
-
-// ---- input goes to the server
-
-static void send_key(void *ctx, uint32_t keysym, bool down)
-{
-    (void)ctx;
-    if (vnc && drawn && !conf->view_only) SendKeyEvent(vnc, keysym, down);
-}
-
-static void send_pointer(void *ctx, int x, int y, int buttons)
-{
-    (void)ctx;
-    if (!vnc || !drawn || conf->view_only || !scale.dw) return;
-    x = (int)((long)(x - left) * vnc->width / scale.dw);
-    y = (int)((long)(y - top) * vnc->height / scale.dh);
-    x = x < 0 ? 0 : x >= vnc->width ? vnc->width - 1 : x;
-    y = y < 0 ? 0 : y >= vnc->height ? vnc->height - 1 : y;
-    SendPointerEvent(vnc, x, y, buttons);
+    stats_read(&load);
+    load.rate = rate;
 }
 
 static void turn_stats(void *ctx)
 {
     (void)ctx;
     stats = !stats;
-    if (stats) stats_read(stats_lines);
-    if (vnc && drawn && screen.px) show_all();                 // the waiting screen is drawn every second anyway
+    if (stats) measure();
+    if (shows_all()) show_all();
+    news = true;
 }
 
-// ---- the waiting screen
-
-#define LINES 14
-static char lines[LINES][80];
-static int line_count;
-
-static void line(const char *fmt, ...)                         // long ones go on in the next line
+static void answer(enum ask what)                              // what a hand on the desktop has asked for
 {
-    char all[400], *s = all;
-    va_list a;
-    va_start(a, fmt);
-    vsnprintf(all, sizeof all, fmt, a);
-    va_end(a);
-    int room = screen.w / 16 - 4;
-    if (room > 76) room = 76;
-    while (line_count < LINES) {
-        int n = strlen(s);
-        if (n > room)
-            for (n = room; n > room / 2 && s[n] != ' ';) n--;
-        snprintf(lines[line_count++], sizeof *lines, "%.*s", n, s);
-        s += n + (s[n] == ' ');
-        if (!*s) break;
+    if (shell.used && wish == COMES) wish = STAY;              // it is in use: the remote screen does not come by itself any more
+    shell.used = false;
+    if (what != ASK_NOTHING) news = true;
+    switch (what) {
+    case ASK_NOTHING: break;
+    case ASK_SERVER:
+        wish = ASKED;
+        picked = true;
+        remote_go_to(&listed[shell.row]);
+        break;
+    case ASK_LOOK: remote.look = true; break;
+    case ASK_PICTURE: wish = ASKED; break;
+    case ASK_PANEL: turn_stats(NULL); break;
     }
 }
 
-static void waiting(const struct net *n)
+static void send_key(void *ctx, uint32_t keysym, bool down)
 {
-    char title[80];
-    int seconds = (int)(now() - since);
-    line_count = 0;
-    if (*conf->error) {
-        snprintf(title, sizeof title, "The settings file has a mistake");
-        line("%s", conf->error);
-        line(" ");
-        line("Put the SD card into a computer, correct vnc.txt, and start again");
-    } else if (*conf->wifi && !n->cable) {
-        char why[100] = "";
-        FILE *f = fopen(WIFI_STATE, "r");
-        if (f) {
-            if (fgets(why, sizeof why, f)) why[strcspn(why, "\n")] = 0;
-            fclose(f);
-        }
-        snprintf(title, sizeof title, "No network yet");
-        line("Wi-Fi \"%s\"", conf->wifi);
-        line("%s", n->radio && *why ? why : seconds < 30 ? "Waiting for the Wi-Fi card of this Pi" : "This Pi has no Wi-Fi card that works");
-        if (!*conf->wifi_password) line("wifi_password is empty: that is right only for a Wi-Fi without one");
-        if (n->wired) {
-            line(" ");
-            line("A network cable works too");
-        }
-    } else if (!n->wired && !n->cable) {
-        snprintf(title, sizeof title, "No network yet");
-        line("This Pi has no Ethernet port that works, so it needs Wi-Fi");
-        line(" ");
-        line("Put the SD card into a computer, fill in wifi, wifi_password and wifi_country in vnc.txt, and start again");
-    } else if (!n->cable) {
-        snprintf(title, sizeof title, "No network cable");
-        line("Plug a cable into the Ethernet port%s", n->radio ? ", or fill in wifi in vnc.txt" : "");
-    } else if (!*n->address) {
-        snprintf(title, sizeof title, "Waiting for a network address");
-        line("The %s; the network has not given this Pi an address yet", n->wifi ? "Wi-Fi is connected" : "cable is in");
-    } else if (!*server) {
-        snprintf(title, sizeof title, "Looking for a screen to show");
-        line("%s", *reason ? reason : "Asking the network for VNC servers");
-    } else if (vnc) {
-        snprintf(title, sizeof title, "Connected");
-        line("%s", server);
-        line("Its first picture is on the way");
-    } else {
-        snprintf(title, sizeof title, "Waiting for the remote screen");
-        line("%s", server);
-        line("%s", *reason ? reason : "Connecting");
+    (void)ctx;
+    if (there) answer(shell_key(&shell, &desk, keysym, down));
+    else if (controls()) remote_key(keysym, down);
+}
+
+static void send_pointer(void *ctx, int x, int y, int buttons)
+{
+    (void)ctx;
+    if (there) {
+        int now_x, now_y;
+        shell.pointer = input_pointer(&now_x, &now_y);         // false: it was unplugged, and that is no click
+        answer(shell_pointer(&shell, &desk, x, y, buttons));
+    } else if (controls()) {
+        tell_server(x, y, buttons);
     }
-    char words[sizeof told];                                   // the log has them too, once
-    int size = snprintf(words, sizeof words, "%s:", title);
-    for (int i = 0; i < line_count && size < (int)sizeof words; i++) size += snprintf(words + size, sizeof words - size, " %s", lines[i]);
-    if (strcmp(words, told)) say("on the screen: %s", strcpy(told, words));
-    line(" ");
-    line("This Pi: %s", *n->address ? n->address : "no address");
-    line("Waiting for %d:%02d", seconds / 60, seconds % 60);
-    const char *all[LINES];
-    for (int i = 0; i < line_count; i++) all[i] = lines[i];
-    screen_message(&screen, title, all, line_count);
-    show(0, 0, screen.w, screen.h);
+}
+
+static void to_desktop(void *ctx)                              // Ctrl+Alt+D
+{
+    (void)ctx;
+    wish = STAY;
+    if (!drawn) return;
+    let_go();
+    drawn = false;
+    news = true;
+    input_go_on(0);
+    say("back to the desktop");
 }
 
 // ---- once a second
 
-static void look_at_network(struct net *n)
+static void look_at_network(void)
 {
     static struct net old = { .index = -1 };
+    struct net *n = &remote.net;
     net_state(n);
     if (n->index != old.index || n->cable != old.cable || strcmp(n->address, old.address)) {
         if (!*n->card) say("network: no card");
         else say("network: %s, %s %s, address %s", n->card, n->wifi ? "Wi-Fi" : "cable", n->cable ? "in" : "out", *n->address ? n->address : "none");
     }
     old = *n;
+    remote.go = !*conf->error && n->cable && *n->address;
+    if (conf->desktop && remote.go && !searches(conf) && !remote.seen_count && !remote.nobody) remote.look = true;     // there may be others
 }
 
-static bool look_at_monitor(void)
+static void look_at_monitor(void)
 {
-    static bool told;
-    if (screen.px && !screen_lost(&screen)) return true;
+    static bool none;
+    if (screen.px && !screen_lost(&screen)) return;
     if (screen.px) say("the monitor or its driver changed");
     screen_close(&screen);
     if (screen_open(&screen, conf->resolution)) {
-        if (!told) say("no monitor yet");
-        told = true;
-        return false;
+        if (!none) say("no monitor yet");
+        none = true;
+        there = false;
+        return;
     }
-    told = false;
+    none = false;
     say("monitor: %s", screen.what);
-    if (vnc && drawn) show_all();
-    return true;
+    if (screen.w != monitor.w || screen.h != monitor.h) {
+        free(still.px);
+        free(behind.px);
+        still.px = behind.px = NULL;
+        shell_start(&shell, screen.w, screen.h);
+    }
+    monitor = (struct canvas){ screen.px, screen.w, screen.h };
+    begun = false;
+    news = shell.all = true;
+    fit();
+    if (shows_all()) show_all();
 }
 
 static void every_second(void)
 {
-    static int offline;
-    struct net n;
-    look_at_network(&n);
-    bool monitor = look_at_monitor();
-    if (monitor) input_scan(screen.w, screen.h);
-    if (monitor && stats) {
-        stats_read(stats_lines);
-        if (vnc && drawn) {
-            struct rect r = panel();
-            screen_show(&screen, r.x, r.y, r.w, r.h);
-        }
+    static double then;
+    static unsigned long long bytes;
+    const unsigned long long all = remote_received();
+    rate = (all - bytes) / ((now() - then) * 1000 + 1);
+    then = now();
+    bytes = all;
+    look_at_network();
+    remote_watch();
+    look_at_monitor();
+    if (screen.px) input_scan(screen.w, screen.h);
+    if (stats) measure();
+    if (stats && shows_all()) {
+        const struct rect r = panel();
+        screen_show(&screen, r.x, r.y, r.w, r.h);
     }
-    if (vnc) {
-        offline = n.cable && *n.address && net_still_ours(vnc->sock) ? 0 : offline + 1;        // a picture that runs over one card goes on
-        if (offline >= 3) drop(n.cable ? "this Pi lost its address" : *conf->wifi ? "the network is gone" : "the network cable is out");
-        else if (now() - heard > 12) drop("the server stopped answering");
-        else if (now() - heard > 4 && now() - asked > 4) {     // nothing moves on its screen, or it is gone: ask for one pixel
-            asked = now();
-            SendFramebufferUpdateRequest(vnc, 0, 0, 1, 1, FALSE);
-        }
-    }
-    if (!monitor || (vnc && drawn)) return;
-    waiting(&n);
-    if (!vnc && !*conf->error && n.cable && *n.address && now() >= retry) {
-        connect_now(&n);
-        waiting(&n);
-    }
+    news = true;
 }
 
 int view(const struct config *c)
 {
+    struct input_events on = { .key = send_key, .pointer = send_pointer, .stats = turn_stats, .desk = to_desktop };
     conf = c;
     stats = c->stats;
+    wish = c->desktop ? STAY : COMES;
     signal(SIGPIPE, SIG_IGN);
     gcry_check_version(NULL);                                  // libvncclient uses it for passwords, but does not start it
     gcry_control(GCRYCTL_INITIALIZATION_FINISHED, 0);
-    rfbClientLog = rfbClientErr = library_says;
     if (*c->error) say("%s", c->error);
     if (ioctl(0, KDSETMODE, KD_GRAPHICS)) say("not on a text console (%s): it may write over the picture", strerror(errno));
-    if (input_init(c->keyboard, (struct input_events){ .key = send_key, .pointer = send_pointer, .stats = turn_stats })) {
+    bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    my_turn();
+    began = now();
+    set_up = starting = !*c->error;
+    look_at_monitor();
+    if (starting && screen.px) move();                         // the cat first: the rest may take a second
+    if (input_init(c->keyboard, on)) {
         static struct config changed;
         changed = *c;
         if (!*changed.error) snprintf(changed.error, sizeof changed.error, "vnc.txt: there is no keyboard \"%s\"", c->keyboard);
         conf = &changed;
         say("%s", changed.error);
-        if (input_init("us", (struct input_events){ .key = send_key, .pointer = send_pointer, .stats = turn_stats })) return 1;
+        if (input_init("us", on)) return 1;
     }
-    since = now();
-    for (double due = 0;;) {
-        if (now() >= due) {
+    remote_start(conf);
+    for (double second = 0, painted = 0, moving = 0;;) {        // moving: when something moves the next time
+        if (now() >= second) {
             every_second();
-            due = now() + 1;
+            second = now() + 1;
         }
-        struct pollfd p[33] = { { .fd = vnc ? vnc->sock : -1, .events = POLLIN } };
-        int inputs = input_poll(p + 1, 32), ms = (int)((due - now()) * 1000) + 1;
-        poll(p, inputs + 1, vnc && vnc->buffered ? 0 : ms > 0 ? ms : 0);
-        input_read(p + 1, inputs);
-        if (vnc && (p[0].revents || vnc->buffered)) {
-            *library = 0;
-            if (!HandleRFBServerMessage(vnc)) {
-                drop(!*library || strstr(library, "closed") ? "the server closed the connection" : library);
-                due = 0;
+        look_at_remote();
+        if (!drawn && news && screen.px) {
+            const double start = now();
+            waiting();
+            second = fmax(second, 2 * now() - start);          // a small processor has other work, too: half of the time is for that
+        }
+        int x, y;
+        if (there && shell.pointer && !input_pointer(&x, &y)) {              // the mouse was unplugged
+            shell.pointer = false;
+            shell_pointer(&shell, &desk, x, y, shell.buttons);
+            shell.moved = true;
+        }
+        double until = second;
+        if (there && (shell.changed || shell.moved)) {
+            if (now() >= painted + 0.015) {                    // a hand is faster than any monitor
+                if (shell.changed) paint();
+                else move();
+                painted = now();
+            } else {
+                until = painted + 0.015;
             }
-            heard = now();                                     // a large picture may have taken a while
         }
+        if (!drawn && screen.px && (starting || (there && desk_busy(&desk)))) {
+            const double start = now();
+            if (start >= moving) {
+                move();
+                moving = fmax(now() + 0.05, 2 * now() - start);
+            }
+            if (moving < until) until = moving;
+        }
+        struct pollfd p[33] = { { .fd = bell, .events = POLLIN } };
+        const int inputs = input_poll(p + 1, 32), ms = (until - now()) * 1000 + 1;
+        your_turn();
+        poll(p, inputs + 1, ms > 0 ? ms : 0);
+        my_turn();
+        eventfd_t rung;
+        if (p[0].revents) eventfd_read(bell, &rung), news = true;
+        input_read(p + 1, inputs);
     }
 }

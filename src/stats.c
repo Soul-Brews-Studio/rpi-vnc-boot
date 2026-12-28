@@ -1,4 +1,4 @@
-// How busy this Pi is: the lines of the panel that Ctrl+Alt+S shows. Everything comes from files of the kernel.
+// How busy this Pi is: the numbers of the panel that Ctrl+Alt+S shows. Everything comes from files of the kernel.
 #include "vnc-boot.h"
 #include <glob.h>
 #include <stdio.h>
@@ -60,19 +60,17 @@ void memory(long *total, long *available)
     fclose(f);
 }
 
-void stats_read(char lines[STATS_LINES][STATS_WIDTH + 1])
+void stats_read(struct load *l)
 {
-    int c = cpu(), g = gpu(), heat = 0;
+    int busy = cpu(), heat = 0;
     long total, available;
-    char warm[16] = "";
     FILE *f = fopen("/sys/class/thermal/thermal_zone0/temp", "r");
-    if (f) {
-        if (fscanf(f, "%d", &heat) == 1) snprintf(warm, sizeof warm, "  %d C", heat / 1000);
-        fclose(f);
-    }
+    if (f && fscanf(f, "%d", &heat) != 1) heat = 0;
+    if (f) fclose(f);
     memory(&total, &available);
-    snprintf(lines[0], STATS_WIDTH + 1, "CPU %3d%%%s", c < 0 ? 0 : c, warm);
-    if (g < 0) snprintf(lines[1], STATS_WIDTH + 1, "GPU  not reported");
-    else snprintf(lines[1], STATS_WIDTH + 1, "GPU %3d%%", g);
-    snprintf(lines[2], STATS_WIDTH + 1, "RAM %3d%%  %ld/%ld MB", percent(total - available, total), (total - available) / 1024, total / 1024);
+    l->cpu = busy < 0 ? 0 : busy;
+    l->gpu = gpu();
+    l->celsius = heat < 0 ? 0 : heat / 1000;
+    l->used = (total - available) / 1024;
+    l->memory = total / 1024;
 }

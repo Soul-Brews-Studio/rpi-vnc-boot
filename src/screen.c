@@ -13,16 +13,11 @@
 #include <unistd.h>
 #include <xf86drm.h>
 #include <xf86drmMode.h>
-#include <zlib.h>
 
-#define FONT "/usr/share/consolefonts/Uni2-TerminusBold32x16.psf.gz"
-
-static int ready(struct screen *s)
+static int ready(struct screen *s)                             // nothing is shown yet: until then the kitten of Linux stays (tools/start-picture.c)
 {
     s->px = calloc((size_t)s->w * s->h, sizeof *s->px);
-    if (!s->px) return screen_close(s), -1;
-    screen_show(s, 0, 0, s->w, s->h);
-    return 0;
+    return s->px ? 0 : (screen_close(s), -1);
 }
 
 // ---- DRM/KMS
@@ -101,7 +96,7 @@ static int open_kms_card(struct screen *s, int fd, const char *resolution, bool 
         s->mem = NULL;
         return -1;
     }
-    memset(s->mem, 0, size);
+    memset(s->mem, 0xff, size);                                // white paper, as before and after it
     if (drmModeSetCrtc(fd, s->crtc, s->fb, 0, 0, &s->connector, 1, &mode)) {
         say("cannot set the monitor to %dx%d: %s", mode.hdisplay, mode.vdisplay, strerror(errno));
         return -1;
@@ -250,66 +245,4 @@ void screen_show(struct screen *s, int x, int y, int w, int h)
         drmModeClip clip = { x, y, x + w, y + h };
         if (drmModeDirtyFB(s->fd, s->fb, &clip, 1) && errno != EAGAIN) s->tell = false;   // most drivers do not need it
     }
-}
-
-// ---- text, for the time without a picture
-
-static struct { int w, h, bytes, count; uint8_t *glyphs; } font;
-
-static void font_load(void)                                    // PSF2, as setfont(8) uses it
-{
-    struct { uint8_t magic[4]; uint32_t version, header, flags, count, bytes, h, w; } head;
-    gzFile f = gzopen(FONT, "rb");
-    if (!f || gzread(f, &head, sizeof head) != sizeof head || memcmp(head.magic, "\x72\xb5\x4a\x86", 4)) {
-        say("cannot read the font " FONT);
-        exit(1);
-    }
-    font.w = head.w, font.h = head.h, font.bytes = head.bytes, font.count = head.count;
-    font.glyphs = malloc((size_t)head.count * head.bytes);
-    gzseek(f, head.header, SEEK_SET);
-    if (gzread(f, font.glyphs, head.count * head.bytes) != (int)(head.count * head.bytes)) {
-        say("the font " FONT " is too short");
-        exit(1);
-    }
-    gzclose(f);
-}
-
-static void text(struct screen *s, int left, int y, int size, uint32_t color, const char *t)      // left -1: in the middle
-{
-    if (left < 0) left = (s->w - (int)strlen(t) * font.w * size) / 2;
-    for (; *t; t++, left += font.w * size) {
-        unsigned char ch = *t;
-        const uint8_t *g = font.glyphs + (size_t)(ch >= 32 && ch < 127 ? ch : '?') * font.bytes;
-        for (int j = 0; j < font.h * size; j++)
-            for (int i = 0; i < font.w * size; i++) {
-                int gx = i / size, gy = j / size, px = left + i, py = y + j;
-                if (g[gy * ((font.w + 7) / 8) + gx / 8] & 0x80 >> gx % 8 && px >= 0 && px < s->w && py >= 0 && py < s->h)
-                    s->px[(size_t)py * s->w + px] = color;
-            }
-    }
-}
-
-void screen_message(struct screen *s, const char *title, const char *const *lines, int count)
-{
-    if (!font.glyphs) font_load();
-    int size = s->h >= 1400 ? 2 : 1, line = font.h * size;
-    size_t longest = strlen(title);
-    for (int i = 0; i < count; i++) if (strlen(lines[i]) > longest) longest = strlen(lines[i]);
-    while (size > 1 && (int)longest * font.w * size > s->w) size--, line = font.h * size;
-    for (int i = 0; i < s->w * s->h; i++) s->px[i] = 0x10151c;
-    int y = (s->h - line * (count * 5 / 4 + 3)) / 2;
-    text(s, -1, y, size, 0xffffff, title);
-    y += line * 5 / 2;
-    for (int i = 0; i < count; i++, y += line * 5 / 4) text(s, -1, y, size, 0x9fb3c8, lines[i]);
-}
-
-struct rect screen_panel(struct screen *s, int columns, const char *const *lines, int count)
-{
-    if (!font.glyphs) font_load();
-    struct rect r = { .w = (columns + 1) * font.w, .h = count * font.h + font.w };
-    r.x = s->w > r.w ? s->w - r.w : 0;
-    for (int y = 0; y < r.h && y < s->h; y++)
-        for (int x = r.x; x < r.x + r.w && x < s->w; x++) s->px[(size_t)y * s->w + x] = 0x10151c;
-    for (int i = 0; i < count; i++) text(s, r.x + font.w / 2, font.w / 2 + i * font.h, 1, 0xffffff, lines[i]);
-    return r;
 }

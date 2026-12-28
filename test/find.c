@@ -50,5 +50,9 @@ int main(void)
         free(p);
     }
     printf("ok %ld damaged answers\n", n);
+
+    char name[] = "Anna\u2019s\x1b[31m Mac\n\x7f\xc2\x9b" "1m \u00e9\xc2";
+    plain(name);
+    printf("%s a name with orders for a terminal: %s\n", strcmp(name, "Anna\u2019s [31m Mac    1m \u00e9\xc2") ? "FAILED" : "ok", name);
     return bad || !sender;
 }

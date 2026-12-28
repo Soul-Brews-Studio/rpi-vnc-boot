@@ -18,6 +18,12 @@ password =
 # yes: only show the screen. no: a keyboard and mouse on this Pi control that computer.
 view_only = no
 
+# no: the screen of the other computer comes by itself as soon as it can.
+# yes: the desktop of this Pi stays until you ask for that screen, with a click on a server or on "Show it".
+# With both, Ctrl+Alt+D brings the desktop back at any time, and the connection stays (D is the key where a US keyboard has it).
+# A server that you click on there may ask for the user and password from above, and gets them.
+desktop = no
+
 # Wi-Fi. Leave it empty for a network cable. A Pi without an Ethernet port, like the 3 Model A+, always needs it. All three lines, or without wifi_password if it has none.
 # wifi_country is two letters, like TH, DE or US: each country has its own radio rules. WPA2, also of a mixed WPA2/WPA3 network, but not WPA3 alone.
 wifi =
@@ -37,7 +43,7 @@ resolution =
 # Keyboard layout: us, gb, de ... or two of them, like us,th (Alt+Shift changes)
 keyboard = us
 
-# yes: show from the start how busy this Pi is (CPU, GPU, RAM). Ctrl+Alt+S on its keyboard turns it on and off at any time.
+# yes: show from the start how busy this Pi is (processor, graphics, memory, network). Ctrl+Alt+S on its keyboard turns it on and off at any time.
 stats = no
 
 # Something else to run instead of the viewer. Empty: the viewer.

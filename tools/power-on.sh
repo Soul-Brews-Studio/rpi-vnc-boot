@@ -21,7 +21,7 @@ extra=(
 )
 cmdline=$(tr -d '\n' < cmdline.txt)
 if [ "$log" ]; then                                   # everything goes through the kernel's log: to the screen and to the serial port
-  cmdline=$(sed -E 's/console=tty3/console=tty1/; s/ (quiet|loglevel=3|logo.nologo)\b//g' <<< "$cmdline")
+  cmdline=$(sed -E 's/console=tty3/console=tty1/; s/ (quiet|loglevel=3|(fullscreen_logo|vt\.default_)[^ ]*)\b//g' <<< "$cmdline")
   extra+=(ignore_loglevel printk.devkmsg=on systemd.journald.forward_to_kmsg=1 systemd.journald.max_level_kmsg=info)
 else
   extra+=(systemd.journald.forward_to_console=1)      # the log of the services goes to the serial port too
@@ -66,7 +66,7 @@ case $machine in
     options+=(
       -M "$machine" -kernel kernel8.img -initrd initramfs8 -dtb "$tree"
       -drive if=sd,format=qcow2,file=card.qcow2,cache=unsafe
-      "${port[@]}" -device usb-net,netdev=cable,mac=00:00:5e:00:53:01 -device usb-kbd -device usb-tablet
+      "${port[@]}" -device usb-net,netdev=cable,mac=00:00:5e:00:53:01 -device usb-kbd,id=keyboard -device usb-tablet,id=tablet
     ) ;;
   virt)
     extra+=(console=ttyAMA0,115200)

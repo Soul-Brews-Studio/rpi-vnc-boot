@@ -73,10 +73,11 @@ static bool set(struct config *c, int line, const char *name, const char *value)
         c->port = n;
         return true;
     }
-    if (!strcasecmp(name, "view_only") || !strcasecmp(name, "stats")) {
-        bool *to = strcasecmp(name, "stats") ? &c->view_only : &c->stats;
-        if (!strcasecmp(value, "yes")) *to = true;
-        else if (!strcasecmp(value, "no") || !*value) *to = false;
+    const struct { const char *name; bool *to; } switches[] = { { "view_only", &c->view_only }, { "stats", &c->stats }, { "desktop", &c->desktop } };
+    for (size_t i = 0; i < sizeof switches / sizeof *switches; i++) {
+        if (strcasecmp(name, switches[i].name)) continue;
+        if (!strcasecmp(value, "yes")) *switches[i].to = true;
+        else if (!strcasecmp(value, "no") || !*value) *switches[i].to = false;
         else return wrong(c, line, "%s is yes or no", name), false;
         return true;
     }
