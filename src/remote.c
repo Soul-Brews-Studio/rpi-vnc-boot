@@ -65,6 +65,7 @@ static void library_says(const char *fmt, ...)
     va_end(a);
     library[strcspn(library, "\r\n")] = 0;
     plain(library);
+    if (strstr(library, "authentication succeeded")) wants_password = false;           // what goes wrong now has another reason
     if (getenv("VNC_BOOT_DEBUG")) say("libvncclient: %s", library);
 }
 
@@ -125,7 +126,7 @@ static char *password(rfbClient *c)
 {
     (void)c;
     wants_password = true;
-    return strdup(conf->password);
+    return *conf->password ? strdup(conf->password) : NULL;    // the library would not free an empty one
 }
 
 static rfbCredential *credential(rfbClient *c, int type)
@@ -183,7 +184,8 @@ rfbBool ReadFromRFBServer(rfbClient *c, char *out, unsigned n)
             return FALSE;
         }
     }
-    if (n == sz_rfbFramebufferUpdateRectHeader && !memcmp(out + 8, "\0\0\0\x0f", 4)) {
+    // The library reads such a head into a place of its own, but colours, which may look the same, into *c
+    if (n == sz_rfbFramebufferUpdateRectHeader && (uintptr_t)out - (uintptr_t)c >= sizeof *c && !memcmp(out + 8, "\0\0\0\x0f", 4)) {
         library_says("it sends a kind of picture that we did not ask for (TRLE)");
         return FALSE;
     }
@@ -248,20 +250,21 @@ struct call { char host[128]; int port; bool home; };          // home: the one 
 static bool choose(struct call *to, char *why, size_t room)    // false: there is none, and why
 {
     my_turn();
-    const struct found pick = remote.pick, last = remote.last;
-    *to = (struct call){ .port = conf->port, .home = !searches(conf) && !pick.port };
-    remote.chosen = to->home ? remote.home : (struct found){ .port = 0 };              // a click counts from now on, also one on the server that we had
-    if (to->home) {
-        snprintf(to->host, sizeof to->host, "%s", conf->server);
-        name_server(&remote.home);
+    const struct found last = remote.last;
+    const bool home = !searches(conf) && !remote.pick.port, known = home || remote.pick.port;
+    *to = (struct call){ .port = home ? conf->port : remote.pick.port, .home = home };
+    remote.chosen = home ? remote.home : remote.pick;          // a click counts from now on, also one on the server that we had
+    if (known) {                                               // it means that address: anybody can announce the same name, and would get the password
+        snprintf(to->host, sizeof to->host, "%s", home ? conf->server : remote.pick.host);
+        name_server(&remote.chosen);
     }
     your_turn();
-    if (to->home) return true;
-    const char *name = pick.port ? pick.name : conf->server + 4 + strspn(conf->server + 4, " ");
+    if (known) return true;
+    const char *name = conf->server + 4 + strspn(conf->server + 4, " ");
     struct found f[SERVERS + 1];
     int count = servers(f), at = -1;
-    for (int i = 0; i < count; i++)                            // of two with the same name, the one that somebody clicked on
-        if ((!*name || same_name(name, f[i].name)) && (at < 0 || same_server(&f[i], &pick))) at = i;
+    for (int i = 0; i < count && at < 0; i++)
+        if (!*name || same_name(name, f[i].name)) at = i;
     if (at < 0 && last.port && (!*name || same_name(name, last.name))) f[at = count] = last;   // it does not announce itself now? Where it was
     my_turn();
     const bool found = at >= 0 && !remote.another;             // somebody may have clicked meanwhile
@@ -358,6 +361,7 @@ static rfbClient *log_in(int fd, const struct call *to, char *why, size_t room, 
     rfbClient *c = rfbGetClient(8, 3, 4);
     SetClientAuthSchemes(c, *conf->user ? with_user : with_user + 1, -1);              // a Mac offers its accounts first
     c->format.redShift = 16, c->format.greenShift = 8, c->format.blueShift = 0;
+    free(c->serverHost);
     c->serverHost = strdup(to->host);
     c->serverPort = to->port;
     c->sock = fd;
@@ -516,6 +520,7 @@ void remote_go_to(const struct found *f)
 {
     const bool this_one = same_server(f, &remote.chosen) && !remote.another;           // it is connected, or on its way, or it was the last one
     remote.retry = 0;
+    remote.failed = false;                                     // that was the attempt before this wish
     if (same_server(f, &remote.home)) remote.pick.port = 0;
     else remote.last = remote.pick = *f;                       // and if it is gone, no other one takes its place
     if (this_one) return;

@@ -7,6 +7,7 @@
 Without pi3a and cut it took about 6 minutes. On a busy computer pi3a alone took 12.
 
 RPI_VNC_NAME and RPI_VNC_VIEW change the names of its Pis and their first port, and RPI_VNC_SLOW makes them wait longer, as in ./run.
+RPI_VNC_PIS=2 runs two Pis side by side, not four: 4 GB of memory are enough then, and it takes twice as long.
 It ends with 0 only if every line of results.txt says ok. The page "What was tested" in the wiki shows the last complete run.
 """
 import json, os, pathlib, re, shutil, subprocess, sys, threading, time, traceback
@@ -171,14 +172,20 @@ def pi4(pi):
 
 
 def quiet(pi):                                                 # what somebody sees who switches it on
-    pi.run("new", "pi4")
-    for what in "the first start of the card", "the next one":
-        looks = subprocess.Popen(["docker", "exec", "-u", f"{os.getuid()}:{os.getgid()}", pi.name, "/usr/bin/python3", "-I", "/lab/tools/looks.py", str(180 * SLOW)],
-                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        pi.run("power", "on")
-        said = looks.communicate()[0].strip()
-        pi.say(looks.returncode == 0, f"{what}: {said}")
-        if what != "the next one": pi.run("power", "off")
+    for tries in range(3):
+        said = []
+        pi.run("rm")
+        pi.run("new", "pi4")
+        for what in "the first start of the card", "the next one":
+            looks = subprocess.Popen(["docker", "exec", "-u", f"{os.getuid()}:{os.getgid()}", pi.name, "/usr/bin/python3", "-I", "/lab/tools/looks.py", str(180 * SLOW)],
+                                     text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            pi.run("power", "on")
+            said.append((what, looks.communicate()[0].strip(), looks.returncode))
+            if looks.returncode == 3: break                    # the emulator has locked itself up, see looks.py: again with a new card
+            pi.run("power", "off")
+        else: break
+    for what, words, code in said:
+        pi.say(code == 0, f"{what}: {words}" + (f"; the emulator had to begin {tries + 1} times" if tries else ""))
 
 
 def desk(pi):                                                  # the desktop under a hand; all places for a monitor of 1280x720, see shell.c of Cat Lab OS
@@ -576,7 +583,8 @@ def cut(pi):                                                   # Raspberry Pi OS
 
 
 PARTS = {"start": start, "pi4": pi4, "quiet": quiet, "desk": desk, "pi3a": pi3a, "wifi": wifi, "server": server, "cable": cable, "settings": settings, "own": own, "mistake": mistake, "cut": cut}
-SIDE_BY_SIDE = [["wifi", "quiet", "mistake"], ["server", "cut"], ["desk", "settings", "own"], ["cable", "pi3a"]]       # four Pis at a time, about equally long
+SIDE_BY_SIDE = [["wifi", "quiet", "mistake"], ["server", "cut"], ["desk", "settings", "own"], ["cable", "pi3a"]]       # about equally long
+PIS = int(os.environ.get("RPI_VNC_PIS", 4))                    # as many at a time
 
 
 def part(name):
@@ -603,12 +611,14 @@ def main(names):
     for name in ("start", "pi4"):
         if name in names:
             part(name)                                         # alone, so that the times mean something
-    threads = [threading.Thread(target=lambda row=row: [part(n) for n in row if n in names]) for row in SIDE_BY_SIDE]
+    rows = [sum(SIDE_BY_SIDE[i::PIS], []) for i in range(PIS)]
+    threads = [threading.Thread(target=lambda row=row: [part(n) for n in row if n in names]) for row in rows]
     for t in threads: t.start()
     for t in threads: t.join()
     lines = [l for n in PARTS for l in results.get(n, [])]
     if image != (RUNS.parent / "out/rpi-vnc-boot.txt").read_text():
         lines.append("FAILED image    there is another image now than at the start")
+        print(lines[-1])
     good = all(results.get(n) for n in names) and all(l.startswith("ok") for l in lines)
     if names == list(PARTS):
         (PROOF / "results.txt").write_text(f"{time.strftime('%Y-%m-%d %H:%M %z')}, {time.time() - began:.0f} s\n{image}\n" + "\n".join(lines) + "\n")

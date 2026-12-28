@@ -14,12 +14,10 @@
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 
-static int ready(struct screen *s)
+static int ready(struct screen *s)                             // nothing is shown yet: until then the kitten of Linux stays (tools/start-picture.c)
 {
     s->px = calloc((size_t)s->w * s->h, sizeof *s->px);
-    if (!s->px) return screen_close(s), -1;
-    screen_show(s, 0, 0, s->w, s->h);
-    return 0;
+    return s->px ? 0 : (screen_close(s), -1);
 }
 
 // ---- DRM/KMS
@@ -98,7 +96,7 @@ static int open_kms_card(struct screen *s, int fd, const char *resolution, bool 
         s->mem = NULL;
         return -1;
     }
-    memset(s->mem, 0, size);
+    memset(s->mem, 0xff, size);                                // white paper, as before and after it
     if (drmModeSetCrtc(fd, s->crtc, s->fb, 0, 0, &s->connector, 1, &mode)) {
         say("cannot set the monitor to %dx%d: %s", mode.hdisplay, mode.vdisplay, strerror(errno));
         return -1;

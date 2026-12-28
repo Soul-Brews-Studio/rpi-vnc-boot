@@ -90,7 +90,7 @@ played_box() {                                                 # the tool box wi
 # The viewer on this computer with played hardware (test/played/), once with a checker for memory errors and once with one for threads. Each
 # part in a container of its own, five at a time: a part is mostly waiting
 run_tests() {
-  local parts=(remote desktop hangs hostile encrypted monitors words) box out=$work/test
+  local parts=(remote desktop hands hangs hostile encrypted monitors words late) box out=$work/test
   [ $# = 0 ] || parts=("$@")
   tools
   cat_lab

@@ -21,7 +21,7 @@ static struct device {                                         // devices[n] is 
 static struct input_events on;
 static struct xkb_state *keys;
 static uint32_t pressed[KEY_CNT];                              // what was sent for a key, so that its release is the same symbol
-static int width = 1, height = 1, px, py, buttons;
+static int width = 1, height = 1, px, py, buttons, told;       // told: the buttons that the program knows of
 static bool pointer;                                           // somebody has moved it, and it was not unplugged since
 
 static bool has(const unsigned long *bits, int n) { return bits[n / (8 * sizeof *bits)] >> n % (8 * sizeof *bits) & 1; }
@@ -103,7 +103,7 @@ void input_let_go(void)
 
 static void point(int down)
 {
-    pointer = true;
+    told = down;
     on.pointer(on.ctx, px, py, down);
 }
 
@@ -129,6 +129,7 @@ static void wheel(int steps, int forward, int back)            // VNC knows a wh
 {
     for (; steps; steps += steps > 0 ? -1 : 1) {
         int b = steps > 0 ? forward : back;
+        pointer = true;
         point(buttons | b);
         point(buttons);
     }
@@ -175,6 +176,8 @@ static void event(struct device *d, const struct input_event *e, bool *moved)
         if (e->code == ABS_X || e->code == ABS_MT_POSITION_X) px = place(e->value, d->x0, d->x1, width), *moved = true;
         if (e->code == ABS_Y || e->code == ABS_MT_POSITION_Y) py = place(e->value, d->y0, d->y1, height), *moved = true;
     } else if (e->type == EV_SYN && *moved) {
+        pointer = true;
+        if (buttons == told) return;                           // a mouse may say a thousand times in a second that it moves: only the last one counts
         point(buttons);
         *moved = false;
     }
@@ -192,13 +195,11 @@ void input_read(const struct pollfd *p, int count)
             ssize_t got;
             while ((got = read(d->fd, e, sizeof e)) > 0)
                 for (size_t k = 0; k < got / sizeof *e; k++) event(d, &e[k], &moved);
-            if (got == 0 || errno != EAGAIN) {                 // unplugged
-                if (d->points) pointer = false;                // before its buttons go up: nobody has let go of them, so that is no click
-                let_go(d, &moved);
-                if (moved) on.pointer(on.ctx, px, py, buttons);
-                close(d->fd);
-                d->fd = 0;
-            }
+            const bool gone = got == 0 || errno != EAGAIN;     // unplugged
+            if (gone && d->points) pointer = false;            // before its buttons go up: nobody has let go of them, so that is no click
+            if (gone) let_go(d, &moved);
+            if (moved) point(buttons);
+            if (gone) close(d->fd), d->fd = 0;
         }
     }
 }

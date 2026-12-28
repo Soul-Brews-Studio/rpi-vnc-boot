@@ -28,6 +28,7 @@ static unsigned rate;                                          // KB/s from the 
 static enum { STAY, COMES, ASKED } wish;                       // the remote screen: not now; as soon as it is ready; and somebody waits for it
 static bool picked;                                            // somebody has clicked on a server
 static int muted;                                              // buttons that were down when the monitor changed: they count for neither side
+static double quiet;                                           // the same for what goes down until then: it was meant for what was there before
 static struct { int x, y, buttons; } told_server;              // of the mouse, the last time
 
 static struct desk desk;
@@ -38,6 +39,7 @@ static bool there;                                             // the desktop is
 static bool starting, begun;                                   // the first seconds: the cat, and not yet the desktop; and it is on the monitor
 static bool news = true;                                       // the desktop should say something new
 static double began;                                           // this program
+static bool set_up;                                            // there was no mistake in vnc.txt, so the network is as it says. The keyboard is tried later
 static char told[600];                                         // what the desktop said last
 static int bell = -1;                                          // the other threads ring it: see view_news
 
@@ -189,8 +191,9 @@ static void line(const char *fmt, ...)
 static void words(const struct net *n)                         // what this Pi is waiting for, and what somebody can do about it
 {
     const char *const port = n->radio ? "Plug a cable into the Ethernet port, or fill in wifi in vnc.txt" : "Plug a cable into the Ethernet port";
-    const char *title, *why = *conf->wifi && !n->cable && !*conf->error ? wifi_state(n) : "";
-    const bool wrong = !strncmp(why, "The password", 12) || !strncmp(why, "It refuses", 10) || !strncmp(why, "This Pi has no", 14);
+    const char *title, *why = *conf->wifi && !n->cable && set_up ? wifi_state(n) : "";
+    const bool no_card = !strncmp(why, "This Pi has no", 14);
+    const bool wrong = no_card || !strncmp(why, "The password", 12) || !strncmp(why, "It refuses", 10);
     desk.words = (struct waiting){ .step = !n->cable ? 0 : !*n->address ? 1 : !connected() ? 2 : !remote.complete ? 3 : 4 };
     if (*conf->error) {
         title = "The settings file has a mistake";
@@ -211,6 +214,9 @@ static void words(const struct net *n)                         // what this Pi i
         line("This Pi has no Ethernet port that works, so it needs Wi-Fi");
         line(" ");
         line("Put the SD card into a computer, fill in wifi, wifi_password and wifi_country in vnc.txt, and start again");
+    } else if (n->off) {
+        title = "Waiting for the network";
+        line("The Ethernet port is not switched on yet");
     } else if (!n->cable) {
         title = "No network cable";
         desk.words.trouble = STUCK;
@@ -235,9 +241,9 @@ static void words(const struct net *n)                         // what this Pi i
     desk.wireless = n->cable ? n->wifi : *conf->wifi || !n->wired;
     desk.network[1] = desk.network[2] = "";
     if (!desk.wireless) {
-        desk.network[0] = n->cable ? "The cable is in" : "No network cable";
-        desk.network[1] = n->cable ? "The Ethernet port works" : port;
-    } else if (*conf->error) {
+        desk.network[0] = n->cable ? "The cable is in" : n->off ? "The port is not switched on yet" : "No network cable";
+        desk.network[1] = n->cable ? "The Ethernet port works" : n->off ? "" : port;
+    } else if (!set_up) {
         desk.network[0] = "The Wi-Fi is off";
         desk.network[1] = "Something is wrong with vnc.txt. The window \"Remote screen\" says what";
     } else if (!*conf->wifi) {
@@ -246,7 +252,7 @@ static void words(const struct net *n)                         // what this Pi i
     } else {
         desk.network[0] = n->cable ? "In the Wi-Fi network" : "Not in the Wi-Fi network";
         desk.network[1] = conf->wifi;
-        desk.network[2] = n->cable ? "" : wrong ? "The usual reason is a wrong password in vnc.txt" : "Is it switched on, and near enough?";
+        desk.network[2] = n->cable ? "" : no_card ? why : wrong ? "The usual reason is a wrong password in vnc.txt" : "Is it switched on, and near enough?";
     }
 }
 
@@ -265,7 +271,7 @@ static void waiting(void)                                      // the desktop wi
     // A network card needs some seconds to say that there is a cable, or a Wi-Fi. Until then nothing is wrong, and the cat is there
     if (n.off) on = now();
     const bool early = now() - began < 5 || (n.wired && !n.cable && !*conf->wifi && now() - on < 5 && now() - began < 20);
-    starting = starting && early && !*n.address && !*conf->error && !stats;
+    starting = starting && early && !*n.address && !*conf->error;
     news = false;
     if (starting) return move();
     words(&n);
@@ -274,7 +280,7 @@ static void waiting(void)                                      // the desktop wi
     desk.wall = wall(desk.words.step, desk.words.trouble == STUCK);
     desk.address = n.address;
     desk.seconds = now() - remote.since;
-    desk.fixed = !*conf->error && strcasecmp(conf->address, "dhcp") && n.wifi == !!*conf->wifi;      // see setup.c: it is for one card
+    desk.fixed = set_up && strcasecmp(conf->address, "dhcp") && n.wifi == !!*conf->wifi;             // see setup.c: it is for one card
     desk.received = remote_received();
     desk.rate = rate;
     desk.looking = remote.look;
@@ -326,7 +332,7 @@ static void let_go(void)                                       // before the mon
 
 static void show_remote(void)
 {
-    if (!drawn) let_go();
+    if (!drawn) let_go(), quiet = now() + 0.5;                 // a second click on "Show it" is not for the other computer
     const bool by_hand = !drawn && wish == ASKED;
     drawn = true;
     there = starting = picked = resized = false;
@@ -349,6 +355,7 @@ static void look_at_remote(void)                               // it may have ch
 {
     if (drawn && !remote.ready) {                              // the desktop says why
         let_go();
+        quiet = now() + 1;                                     // who works there needs a moment to see it
         drawn = false;
         news = true;
     }
@@ -402,14 +409,20 @@ static void answer(enum ask what)                              // what a hand on
 static void send_key(void *ctx, uint32_t keysym, bool down)
 {
     (void)ctx;
-    if (there) answer(shell_key(&shell, &desk, keysym, down));
-    else if (controls()) remote_key(keysym, down);
+    if (now() < quiet) {
+        if (down) input_let_go();                              // else it would count as soon as it repeats
+    } else if (there) {
+        answer(shell_key(&shell, &desk, keysym, down));
+    } else if (controls()) {
+        remote_key(keysym, down);
+    }
 }
 
 static void send_pointer(void *ctx, int x, int y, int buttons)
 {
     (void)ctx;
     muted &= buttons;
+    if (now() < quiet) muted |= buttons;
     buttons &= ~muted;
     if (there) {
         int now_x, now_y, down;
@@ -426,6 +439,7 @@ static void to_desktop(void *ctx)                              // Ctrl+Alt+D
     wish = STAY;
     if (!drawn) return;
     let_go();
+    quiet = 0;
     drawn = false;
     news = true;
     say("back to the desktop");
@@ -508,7 +522,7 @@ int view(const struct config *c)
     bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     my_turn();
     began = now();
-    starting = !*c->error && !stats;
+    set_up = starting = !*c->error;
     look_at_monitor();
     if (starting && screen.px) move();                         // the cat first: the rest may take a second
     if (input_init(c->keyboard, on)) {

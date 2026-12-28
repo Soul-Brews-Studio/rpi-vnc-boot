@@ -61,6 +61,11 @@ class Server(threading.Thread):                                # just enough of 
         for i in range(y, y + h): self.pixels[(i * self.w + x) * 4:(i * self.w + x + w) * 4] = bytes((color & 255, color >> 8 & 255, color >> 16, 0)) * w
         with self.lock: self.line.sendall(struct.pack(">BxH", 0, 1) + self.rect(x, y, w, h))
 
+    def few_colors(self, x, y, colors):                        # 4x2 pixels as "Tight" sends them: the four colours, and which one is where
+        at = [0, 1, 2, 3, 3, 2, 1, 0]
+        for i, c in enumerate(at): self.pixels[((y + i // 4) * self.w + x + i % 4) * 4:((y + i // 4) * self.w + x + i % 4 + 1) * 4] = bytes((*reversed(colors[c]), 0))
+        with self.lock: self.line.sendall(struct.pack(">BxH", 0, 1) + struct.pack(">HHHHi", x, y, 4, 2, 7) + bytes((0x40, 1, 3)) + bytes(sum(colors, ())) + bytes(at))
+
     def resize(self, w, h):
         self.w, self.h = w, h
         self.paint()

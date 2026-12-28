@@ -141,11 +141,13 @@ def hostile():                                                 # whoever answers
     def account(length, prime):                                # it wants an account, as a Mac does. Its numbers are for the key
         return b"RFB 003.008\n", bytes((1, 30)), struct.pack(">HH", 2, length) + prime + bytes(length)
 
-    huge = b"RFB 003.008\n", bytes((1, 2)), bytes(16), bytes(4), struct.pack(">HH", 65535, 65535) + bytes((32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0)) + bytes(4)
+    def screen(w, h):                                          # it takes the password, and then its screen has that size
+        return b"RFB 003.008\n", bytes((1, 2)), bytes(16), bytes(4), struct.pack(">HH", w, h) + bytes((32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0)) + bytes(4)
+
     tricks = {"the prime number is 0": account(128, bytes(128)), "   the same in version 3.3, not asked for": old(30, struct.pack(">HH", 2, 128), bytes(256)),
               "   the same for UltraVNC": old(113, bytes(24)), "a key of 0 bytes": account(0, b""), "   of 4 bytes": account(4, b"\xff" * 4),
               "   and one that takes hours": account(65535, b"\xff" * 65535), "a way to log in that we do not know": old(20, struct.pack(">I", 1 << 31)),
-              "its screen is too large": huge}
+              "its screen is too large": screen(65535, 65535), "   or has no size": screen(0, 0)}
 
     class Hostile(Server):                                     # one trick for each connection, and then it is as good as any other
         left, turns = list(tricks.values()), 0
@@ -161,8 +163,49 @@ def hostile():                                                 # whoever answers
     s = Hostile(1280, 720, name="\x1b[31mred\nand more"); p = Pi(card="server = 127.0.0.1\nuser = nat\npassword = secret12\n")
     for i, what in enumerate(tricks, 2):
         if not check(wait(lambda: s.turns >= i, 12) and p.process.poll() is None, f"{what}: refused, and the next attempt comes", p.log()): break
-    check("too large for the memory" in p.log() and "accept the password" not in p.log(), "   it says that the screen is too large, and nothing about the password", p.log())
-    p.says("PICTURE"); check("\x1b" not in p.log() and "red" in p.log(), "its name cannot write into a terminal", p.log()); p.off()
+    check("too large for the memory" in p.log() and "has no size (0x0)" in p.log() and "accept the password" not in p.log(),
+          "   it says what is wrong with the screen, and nothing about the password", p.log())
+    p.says("PICTURE"); check("\x1b" not in p.log() and "red" in p.log(), "its name cannot write into a terminal", p.log())
+    n = s.logins; s.few_colors(50, 40, [(0, 0, 0), (255, 255, 255), (200, 0, 0), (0, 0, 15)]); time.sleep(0.5)
+    check(p.shows(s) and s.logins == n, "four colours that look like the head of a wrong picture: they are on the screen", p.log()); p.off()
+
+    a, b = Server(1280, 720, "127.0.0.3", name="true"), Server(640, 480, "127.0.0.2", 5901, name="false")         # both say that they are Anna, one of them is faster
+    p = Pi(card="server = 127.0.0.1:5999\ndesktop = yes\nuser = nat\npassword = secret12\n", servers="5901 127.0.0.2 Anna\n5900 127.0.0.3 Anna\n"); p.plug(0); p.plug(1)
+    time.sleep(3); p.save("same-name"); p.click(300, FIRST + 34); check(wait(lambda: p.shows(a)), "of two with the same name, the one that somebody clicked on", p.log())
+    a.stop(); p.servers("5901 127.0.0.2 Anna\n"); p.says("no VNC server runs on it", 12); time.sleep(4)
+    check(not b.logins and there(p), "   it goes: the other one does not take its place, and gets no password", p.log()); p.off()
+
+
+def hands():                                                   # a hand is slower than the monitor, and a mouse may be faster than the desktop
+    s, t = Server(1280, 720, slow=8), Server(640, 480, "127.0.0.2", 5901, name="two")
+    p = Pi(card="server = find\n", servers="5900 127.0.0.1 Anna\n5901 127.0.0.2 Second\n"); p.plug(0); p.plug(1); p.plug(2)
+    p.keys(TAB); p.says("the picture of", 12); time.sleep(1)
+    check(there(p) and "PICTURE" not in p.log(), "Tab on the desktop: it is in use, so the remote screen does not come by itself", p.log())
+    s.heard.clear(); p.click(*SHOW_IT); p.click(*SHOW_IT); p.keys(ENTER)
+    check(wait(lambda: p.shows(s)), "a double-click on \"Show it\", and Enter: the remote screen", p.log()); time.sleep(0.6)
+    check(s.heard and not any(e[-1] if len(e) == 2 else e[0] for e in s.heard), "   the other computer hears nothing of the second click, nor of the key", s.heard)
+    s.heard.clear(); p.click(640, 360); p.keys(KEY_A)
+    check(wait(lambda: (1, 640, 360) in s.heard and (0x61, True) in s.heard), "   and half a second later it hears all", s.heard)
+    s.slow = 3; n = p.log().count("PICTURE"); s.hang_up()
+    check(wait(lambda: there(p)), "the connection breaks: the desktop")
+    p.click(300, FIRST + 34); p.keys(TAB); p.keys(TAB); p.keys(ENTER); p.send(0, (EV_KEY, TAB, 1)); time.sleep(1.2)
+    for _ in range(5): p.send(0, (EV_KEY, TAB, 2)); time.sleep(0.03)                 # this one stays down
+    p.send(0, (EV_KEY, TAB, 0))
+    check(wait(lambda: p.log().count("PICTURE") == n + 1 and p.shows(s)) and not t.logins,
+          "   who still clicks and types chooses nothing with that, and the remote screen comes back by itself", p.log())
+    to_desktop(p); p.point(300, 200); seen, end = set(), time.time() + 2
+
+    def shake():
+        for i in range(2000):
+            p.send(2, (EV_REL, 0, 1 if i % 400 < 200 else -1)); time.sleep(0.0005)
+    hand = threading.Thread(target=shake); hand.start()
+    while hand.is_alive() or time.time() < end: seen.add(p.picture().crop((280, 180, 560, 260)).tobytes()); time.sleep(0.02)
+    check(len(seen) > 12, f"a mouse with a thousand reports in a second: the pointer goes along, {len(seen)} different pictures")
+    p.click(*SHOW_IT); check(wait(lambda: p.shows(s)), "   back to the remote screen"); time.sleep(0.6); s.heard.clear()
+    for i in range(3000): p.send(2, (EV_REL, 0, 1 if i % 200 < 100 else -1))
+    p.send(2, (EV_REL, 0, -7)); x, y = p.at
+    check(wait(lambda: s.heard and s.heard[-1] == (0, x - 7, y)), f"   3000 reports at once: it gets them in {len(s.heard)} pieces, with the right end", s.heard[-3:])
+    p.off()
 
 
 def monitors():
@@ -179,7 +222,7 @@ def monitors():
 
 def words():                                                   # for everything that may be wrong
     card, wifi = "server = 127.0.0.1:5999\n", "wifi = Home\nwifi_password = secret words\nwifi_country = TH\n"
-    p = Pi(card=card, net="1 1 0 -1 -"); time.sleep(6.5); p.save("start"); check("on the screen" not in p.log(), "Linux is not ready with the network port: only the cat", p.log())
+    p = Pi(card=card + "stats = yes\n", net="1 1 0 -1 -"); time.sleep(6.5); p.save("start"); check("on the screen" not in p.log(), "Linux is not ready with the network port: only the cat", p.log())
     p.net("1 1 0 0 -"); time.sleep(2); check("on the screen" not in p.log(), "   nor may the port know at once that there is no cable", p.log())
     p.says("No network cable: Plug a cable into the Ethernet port, or fill in wifi in vnc.txt"); p.save("no-cable")
     p.net("1 1 0 1 -"); p.says("Waiting for a network address: The cable is in"); p.save("no-address"); p.off()
@@ -193,6 +236,14 @@ def words():                                                   # for everything 
     p = Pi(card=card + wifi, net="1 1 1 0 -", wifi="It refuses this Pi. Is the password right?\n"); p.says("A network cable works too"); p.save("refused"); p.off()
     p = Pi(card="server = find\n", servers=""); p.says("No VNC server has announced itself"); time.sleep(0.2); p.save("nobody-announces")
     s = Server(1280, 720); p.servers("5900 127.0.0.1 Anna’s Mac\n5900 fd00::1:2:3:4 Lab\n"); p.says("PICTURE"); p.off()
+
+
+def late():                                                    # ... for what takes long, and a mistake that only the keyboard has
+    card, wifi = "server = 127.0.0.1:5999\n", "wifi = Home\nwifi_password = secret words\nwifi_country = TH\n"
+    p = Pi(card=card, net="1 1 0 -1 -"); p.says("Waiting for the network: The Ethernet port is not switched on yet", 30); p.save("off"); p.off()
+    p = Pi(card=card + wifi, net="0 0 0 0 -"); p.says("This Pi has no Wi-Fi card that works", 40); p.plug(1); p.click(526, 639); time.sleep(0.3); p.save("no-card"); p.off()
+    p = Pi(card=card + wifi + "address = 192.0.2.10/24\nkeyboard = thai\n", net="0 1 1 1 192.0.2.10"); p.says('there is no keyboard "thai"')
+    p.plug(1); p.click(526, 639); p.click(602, 639); time.sleep(0.3); p.save("keyboard"); p.off()
 
 
 globals()[sys.argv[2]]()
