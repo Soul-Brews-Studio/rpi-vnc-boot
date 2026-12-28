@@ -95,6 +95,7 @@ await need(await until('measured.shown', 60), 'a click on "Show it", and there i
 let least = 255;
 for (const end = performance.now() + 20000; least > 4 && performance.now() < end; await sleep(200)) least = Math.min(least, await ask(apart));
 check(least <= 4, 'the same picture, smaller', `${least.toFixed(1)} of 255 apart`);
+await sleep(3000);                                             // for half a second of its own time the Pi takes nothing for the remote screen, see src/view.c
 await click(0.3, 0.2);
 from = performance.now();
 await type('a');

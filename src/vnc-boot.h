@@ -100,8 +100,12 @@ struct input_events {
     void *ctx;
 };
 int input_init(const char *layout, struct input_events ev);
-bool input_pointer(int *x, int *y, int *buttons);                // where it is. false: nobody has moved one yet, or it was unplugged
-void input_let_go(void);                                         // all keys that are down go up: the next ones are for somebody else
+bool input_pointer(int *x, int *y);                              // where it is. false: nobody has moved one yet, or it was unplugged
+// The monitor changes, so keys and buttons are for somebody else. First: all that is down goes up, and does nothing until it is pressed again.
+void input_let_go(void);
+// Then, when the new picture is there: what goes down in the next SECONDS counts for nobody, as it was meant for the picture before. Only Shift,
+// Ctrl and Alt count, and they do when they are down already: the next key may need them.
+void input_go_on(double seconds);
 void input_scan(int w, int h);                                   // opens what was plugged in since the last call
 int input_poll(struct pollfd *p, int max);
 void input_read(const struct pollfd *p, int count);

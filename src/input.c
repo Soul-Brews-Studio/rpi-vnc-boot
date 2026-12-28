@@ -22,6 +22,8 @@ static struct input_events on;
 static struct xkb_state *keys;
 static uint32_t pressed[KEY_CNT];                              // what was sent for a key, so that its release is the same symbol
 static int width = 1, height = 1, px, py, buttons, told;       // told: the buttons that the program knows of
+static int muted;                                              // buttons that are down, and count for nobody
+static double quiet;                                           // until then nothing that goes down counts
 static bool pointer;                                           // somebody has moved it, and it was not unplugged since
 
 static bool has(const unsigned long *bits, int n) { return bits[n / (8 * sizeof *bits)] >> n % (8 * sizeof *bits) & 1; }
@@ -86,25 +88,35 @@ int input_poll(struct pollfd *p, int max)
     return n;
 }
 
-bool input_pointer(int *x, int *y, int *down)
+bool input_pointer(int *x, int *y)
 {
-    *x = px, *y = py, *down = buttons;
+    *x = px, *y = py;
     return pointer;
 }
 
+static bool modifier(uint32_t symbol) { return (symbol >= XKB_KEY_Shift_L && symbol <= XKB_KEY_Hyper_R) || symbol == XKB_KEY_ISO_Level3_Shift; }
+
 void input_let_go(void)
 {
+    muted = buttons;
     for (int c = 0; c < KEY_CNT; c++) {
         const uint32_t symbol = pressed[c];
-        pressed[c] = 0;                                        // when the finger goes up later, that is no news for anybody
+        if (!modifier(symbol)) pressed[c] = 0;                 // when the finger goes up later, that is no news for anybody
         if (symbol) on.key(on.ctx, symbol, false);
     }
+}
+
+void input_go_on(double seconds)
+{
+    quiet = now() + seconds;
+    for (int c = 0; c < KEY_CNT; c++)
+        if (pressed[c]) on.key(on.ctx, pressed[c], true);
 }
 
 static void point(int down)
 {
     told = down;
-    on.pointer(on.ctx, px, py, down);
+    on.pointer(on.ctx, px, py, down & ~muted);
 }
 
 static bool held(const char *modifier) { return xkb_state_mod_name_is_active(keys, modifier, XKB_STATE_MODS_EFFECTIVE) > 0; }
@@ -113,13 +125,16 @@ static void key(int code, int value)                           // value: 0 up, 1
 {
     int button = code == BTN_LEFT || code == BTN_TOUCH ? 1 : code == BTN_MIDDLE ? 2 : code == BTN_RIGHT ? 4 : 0;
     if (button) {
+        if (value && now() < quiet) muted |= button;
         buttons = value ? buttons | button : buttons & ~button;
+        muted &= buttons;
         return;                                                // sent with the position, at the end of the report
     }
     if (code >= KEY_CNT || (code >= BTN_MISC && code < KEY_OK)) return;
     const bool ours = value == 1 && (code == KEY_S || code == KEY_D) && held(XKB_MOD_NAME_CTRL) && held(XKB_MOD_NAME_ALT);
     if (ours) (code == KEY_S ? on.stats : on.desk)(on.ctx);
     else if (value == 1) pressed[code] = xkb_state_key_get_one_sym(keys, code + 8);
+    if (value == 1 && now() < quiet && !modifier(pressed[code])) pressed[code] = 0;
     if (pressed[code]) on.key(on.ctx, pressed[code], value != 0);
     if (value == 0) pressed[code] = 0;
     if (value != 2) xkb_state_update_key(keys, code + 8, value ? XKB_KEY_DOWN : XKB_KEY_UP);
@@ -127,7 +142,7 @@ static void key(int code, int value)                           // value: 0 up, 1
 
 static void wheel(int steps, int forward, int back)            // VNC knows a wheel as buttons 4 to 7
 {
-    for (; steps; steps += steps > 0 ? -1 : 1) {
+    for (; steps && now() >= quiet; steps += steps > 0 ? -1 : 1) {
         int b = steps > 0 ? forward : back;
         pointer = true;
         point(buttons | b);

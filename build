@@ -21,7 +21,7 @@ base_sha256=32c714792587ada27dc9fb56fce9fe6f5232705d2321635ee6866078427e8e34
 
 # The desktop is that of the version without an operating system: tools/compile.sh takes six files of it, and the pictures
 cat_lab=https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal
-cat_lab_commit=CAT_LAB_COMMIT
+cat_lab_commit=1242b6a8178e1eac47cddfe8c77be624e31811aa
 
 # Everything that goes into the tool box decides its name, so a change of any of it makes a new one
 tools_tag=rpi-vnc-boot-tools:$(cd "$lab/tools" && { echo "$base_name"; cat Dockerfile virt-kernel.sh virt-init.sh; } | sha256sum | cut -c1-12)

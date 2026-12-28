@@ -42,9 +42,13 @@ tailnet (tailscale serve, https), and "run rm" takes it away again.
 RPI_VNC_NAME=other RPI_VNC_VIEW=6090 ./run ... is another Pi beside the first one.
 RPI_VNC_SLOW=5 waits five times as long before it gives up: for a computer that is busy with other things.
 """
-import fcntl, json, os, pathlib, random, re, shutil, socket, subprocess, sys, time
+import fcntl, json, os, pathlib, random, re, shutil, subprocess, sys, time
 
 LAB = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(LAB / "tools"))
+sys.dont_write_bytecode = True
+from qemu import Qemu, Refused
+
 WORK = pathlib.Path(os.environ.get("RPI_VNC_WORK", LAB / ".work")).resolve()
 NAME = os.environ.get("RPI_VNC_NAME", "rpi-vnc-boot")
 RUN, IMAGE = WORK / "runs" / NAME, WORK / "out/rpi-vnc-boot.img"
@@ -83,26 +87,13 @@ def serial():
 
 def qmp(command, **arguments):
     os.chdir(RUN)                                       # a socket's path has at most 107 characters
-    with socket.socket(socket.AF_UNIX) as s:
-        s.settimeout(10)
-        for tries in range(50, -1, -1):                 # QEMU has just started: it may not listen yet
-            try:
-                s.connect("qmp.sock")
-                break
-            except (FileNotFoundError, ConnectionRefusedError):
-                if not tries:
-                    sys.exit("the Pi is off")
-                time.sleep(0.1)
-        f = s.makefile("rw")
-        f.readline()
-        for c in ({"execute": "qmp_capabilities"}, {"execute": command, "arguments": arguments}):
-            f.write(json.dumps(c) + "\n")
-            f.flush()
-            while "event" in (answer := json.loads(f.readline())):
-                pass
-            if "error" in answer:
-                sys.exit(f"QEMU: {answer['error']['desc']}")
-    return answer["return"]
+    try:
+        pi = Qemu("qmp.sock")
+        return pi.picture(**arguments) if command == "screendump" else pi.ask(command, **arguments)
+    except (FileNotFoundError, ConnectionRefusedError):
+        sys.exit("the Pi is off")
+    except Refused as e:
+        sys.exit(f"QEMU: {e}")
 
 
 def wait_for(found, seconds, what):

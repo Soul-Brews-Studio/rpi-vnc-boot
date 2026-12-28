@@ -1,5 +1,5 @@
 """try.py PROGRAM PART: the whole viewer with played hardware (fake.c, pi.py), in a container without a network. ./build test runs all parts"""
-import re, sys
+import re, signal, sys
 sys.path.insert(0, "/lab/test/played")
 from pi import *
 
@@ -160,7 +160,7 @@ def hostile():                                                 # whoever answers
                 if not s.recv(4096): return
             s.settimeout(3)
             while s.recv(4096): pass
-    s = Hostile(1280, 720, name="\x1b[31mred\nand more"); p = Pi(card="server = 127.0.0.1\nuser = nat\npassword = secret12\n")
+    s = Hostile(1280, 720, name="\x1b[31mred\nand more"); p = Pi(card="server = 127.0.0.1\nuser = me\npassword = secret12\n")
     for i, what in enumerate(tricks, 2):
         if not check(wait(lambda: s.turns >= i, 12) and p.process.poll() is None, f"{what}: refused, and the next attempt comes", p.log()): break
     check("too large for the memory" in p.log() and "has no size (0x0)" in p.log() and "accept the password" not in p.log(),
@@ -170,7 +170,7 @@ def hostile():                                                 # whoever answers
     check(p.shows(s) and s.logins == n, "four colours that look like the head of a wrong picture: they are on the screen", p.log()); p.off()
 
     a, b = Server(1280, 720, "127.0.0.3", name="true"), Server(640, 480, "127.0.0.2", 5901, name="false")         # both say that they are Anna, one of them is faster
-    p = Pi(card="server = 127.0.0.1:5999\ndesktop = yes\nuser = nat\npassword = secret12\n", servers="5901 127.0.0.2 Anna\n5900 127.0.0.3 Anna\n"); p.plug(0); p.plug(1)
+    p = Pi(card="server = 127.0.0.1:5999\ndesktop = yes\nuser = me\npassword = secret12\n", servers="5901 127.0.0.2 Anna\n5900 127.0.0.3 Anna\n"); p.plug(0); p.plug(1)
     time.sleep(3); p.save("same-name"); p.click(300, FIRST + 34); check(wait(lambda: p.shows(a)), "of two with the same name, the one that somebody clicked on", p.log())
     a.stop(); p.servers("5901 127.0.0.2 Anna\n"); p.says("no VNC server runs on it", 12); time.sleep(4)
     check(not b.logins and there(p), "   it goes: the other one does not take its place, and gets no password", p.log()); p.off()
@@ -186,6 +186,23 @@ def hands():                                                   # a hand is slowe
     check(s.heard and not any(e[-1] if len(e) == 2 else e[0] for e in s.heard), "   the other computer hears nothing of the second click, nor of the key", s.heard)
     s.heard.clear(); p.click(640, 360); p.keys(KEY_A)
     check(wait(lambda: (1, 640, 360) in s.heard and (0x61, True) in s.heard), "   and half a second later it hears all", s.heard)
+    for early in True, False:
+        to_desktop(p); time.sleep(0.2); s.heard.clear()
+        if early: p.send(0, (EV_KEY, CTRL, 1)); time.sleep(0.05)
+        p.click(*SHOW_IT); wait(lambda: p.shows(s))
+        if not early: p.send(0, (EV_KEY, CTRL, 1))
+        p.send(0, (EV_KEY, ENTER, 1)); time.sleep(0.7); p.send(0, (EV_KEY, ENTER, 2)); p.keys(KEY_A); p.send(0, (EV_KEY, ENTER, 0)); p.send(0, (EV_KEY, CTRL, 0))
+        check(wait(lambda: [e for e in s.heard if len(e) == 2] == [(0xffe3, True), (0x61, True), (0x61, False), (0xffe3, False)]),
+              f"   Ctrl that goes down {'before the picture is there' if early else 'at once'} is good for the next key; Enter does nothing, though it stays down", s.heard)
+
+    def small():                                               # as on a small Pi: the program gets little of the time
+        while not done.wait(0.06): p.process.send_signal(signal.SIGCONT); time.sleep(0.002); p.process.send_signal(signal.SIGSTOP)
+        p.process.send_signal(signal.SIGCONT)
+    s.resize(2560, 1440); wait(lambda: "2560x1440 shown" in p.log(), 20); to_desktop(p); time.sleep(0.2); s.heard.clear()
+    n, done, slow, start = p.log().count("PICTURE"), threading.Event(), threading.Thread(target=small), time.time()
+    p.process.send_signal(signal.SIGSTOP); p.click(*SHOW_IT); slow.start(); wait(lambda: p.log().count("PICTURE") > n, 60); took = time.time() - start; done.set(); slow.join(); p.click(*SHOW_IT); time.sleep(0.6)
+    check(took > 0.6 and s.heard and not any(e[0] for e in s.heard), f"   the same second click where the picture takes long, {took:.1f} s", s.heard)
+    n = p.log().count("PICTURE"); s.resize(1280, 720); wait(lambda: p.log().count("PICTURE") > n, 20)
     s.slow = 3; n = p.log().count("PICTURE"); s.hang_up()
     check(wait(lambda: there(p)), "the connection breaks: the desktop")
     p.click(300, FIRST + 34); p.keys(TAB); p.keys(TAB); p.keys(ENTER); p.send(0, (EV_KEY, TAB, 1)); time.sleep(1.2)

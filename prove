@@ -172,20 +172,14 @@ def pi4(pi):
 
 
 def quiet(pi):                                                 # what somebody sees who switches it on
-    for tries in range(3):
-        said = []
-        pi.run("rm")
-        pi.run("new", "pi4")
-        for what in "the first start of the card", "the next one":
-            looks = subprocess.Popen(["docker", "exec", "-u", f"{os.getuid()}:{os.getgid()}", pi.name, "/usr/bin/python3", "-I", "/lab/tools/looks.py", str(180 * SLOW)],
-                                     text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            pi.run("power", "on")
-            said.append((what, looks.communicate()[0].strip(), looks.returncode))
-            if looks.returncode == 3: break                    # the emulator has locked itself up, see looks.py: again with a new card
-            pi.run("power", "off")
-        else: break
-    for what, words, code in said:
-        pi.say(code == 0, f"{what}: {words}" + (f"; the emulator had to begin {tries + 1} times" if tries else ""))
+    pi.run("new", "pi4")
+    for what in "the first start of the card", "the next one":
+        looks = subprocess.Popen(["docker", "exec", "-u", f"{os.getuid()}:{os.getgid()}", pi.name, "/usr/bin/python3", "-I", "/lab/tools/looks.py", str(180 * SLOW)],
+                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        pi.run("power", "on")
+        said = looks.communicate()[0].strip()
+        pi.say(looks.returncode == 0, f"{what}: {said}")
+        pi.run("power", "off")
 
 
 def desk(pi):                                                  # the desktop under a hand; all places for a monitor of 1280x720, see shell.c of Cat Lab OS

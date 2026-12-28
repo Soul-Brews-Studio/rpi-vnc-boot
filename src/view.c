@@ -27,8 +27,6 @@ static struct load load;
 static unsigned rate;                                          // KB/s from the server
 static enum { STAY, COMES, ASKED } wish;                       // the remote screen: not now; as soon as it is ready; and somebody waits for it
 static bool picked;                                            // somebody has clicked on a server
-static int muted;                                              // buttons that were down when the monitor changed: they count for neither side
-static double quiet;                                           // the same for what goes down until then: it was meant for what was there before
 static struct { int x, y, buttons; } told_server;              // of the mouse, the last time
 
 static struct desk desk;
@@ -296,8 +294,8 @@ static void waiting(void)                                      // the desktop wi
     desk.load = stats ? &load : NULL;
     list_servers();
     shell_news(&shell);
-    int x, y, buttons;
-    shell.pointer = input_pointer(&x, &y, &buttons);
+    int x, y;
+    shell.pointer = input_pointer(&x, &y);
     shell_pointer(&shell, &desk, x, y, there ? shell.buttons : 0);                     // something else may be under it now
     paint();
     there = still.px && behind.px;
@@ -321,43 +319,40 @@ static void tell_server(int x, int y, int buttons)
     remote_pointer(told_server.x, told_server.y, buttons);
 }
 
-static void let_go(void)                                       // before the monitor shows something else: nothing stays pressed on the one side,
-{                                                              // and what is still down does nothing on the other
-    int x, y;
+static void let_go(void)                                       // before the monitor shows something else
+{
     input_let_go();
     if (controls() && told_server.buttons) remote_pointer(told_server.x, told_server.y, 0);
     told_server.buttons = 0;
-    input_pointer(&x, &y, &muted);
 }
 
 static void show_remote(void)
 {
-    if (!drawn) let_go(), quiet = now() + 0.5;                 // a second click on "Show it" is not for the other computer
-    const bool by_hand = !drawn && wish == ASKED;
+    const bool desktop = !drawn, by_hand = desktop && wish == ASKED;
+    if (desktop) let_go();
     drawn = true;
     there = starting = picked = resized = false;
     wish = COMES;                                              // when this connection ends, the next one shows its picture, too
     *told = 0;
     show_all();
+    if (desktop) input_go_on(0.5);                             // a second click on "Show it" is not for the other computer
     say("PICTURE on the screen: %s, \"%s\", %dx%d shown as %dx%d", remote.server, remote.name, remote.w, remote.h, scale.dw, scale.dh);
-    int x, y, buttons;
-    if (input_pointer(&x, &y, &buttons) && by_hand && controls()) tell_server(x, y, 0);          // its pointer comes to the hand
+    int x, y;
+    if (input_pointer(&x, &y) && by_hand && controls()) tell_server(x, y, 0);          // its pointer comes to the hand
 }
 
 static bool shows_itself(void)
 {
-    int x, y, buttons;
-    input_pointer(&x, &y, &buttons);
-    return wish != STAY && !buttons;                           // never while somebody drags a window
+    return wish != STAY && !shell.buttons;                     // never while somebody drags a window
 }
 
 static void look_at_remote(void)                               // it may have changed while the others had their turn
 {
     if (drawn && !remote.ready) {                              // the desktop says why
         let_go();
-        quiet = now() + 1;                                     // who works there needs a moment to see it
         drawn = false;
         news = true;
+        input_go_on(1);                                        // who works there needs a moment to see it
     }
     if (remote.failed) {
         if (wish == ASKED) wish = picked ? STAY : COMES;       // who chose a server reads why, and may go on with something else
@@ -409,24 +404,16 @@ static void answer(enum ask what)                              // what a hand on
 static void send_key(void *ctx, uint32_t keysym, bool down)
 {
     (void)ctx;
-    if (now() < quiet) {
-        if (down) input_let_go();                              // else it would count as soon as it repeats
-    } else if (there) {
-        answer(shell_key(&shell, &desk, keysym, down));
-    } else if (controls()) {
-        remote_key(keysym, down);
-    }
+    if (there) answer(shell_key(&shell, &desk, keysym, down));
+    else if (controls()) remote_key(keysym, down);
 }
 
 static void send_pointer(void *ctx, int x, int y, int buttons)
 {
     (void)ctx;
-    muted &= buttons;
-    if (now() < quiet) muted |= buttons;
-    buttons &= ~muted;
     if (there) {
-        int now_x, now_y, down;
-        shell.pointer = input_pointer(&now_x, &now_y, &down);  // false: it was unplugged, and that is no click
+        int now_x, now_y;
+        shell.pointer = input_pointer(&now_x, &now_y);         // false: it was unplugged, and that is no click
         answer(shell_pointer(&shell, &desk, x, y, buttons));
     } else if (controls()) {
         tell_server(x, y, buttons);
@@ -439,9 +426,9 @@ static void to_desktop(void *ctx)                              // Ctrl+Alt+D
     wish = STAY;
     if (!drawn) return;
     let_go();
-    quiet = 0;
     drawn = false;
     news = true;
+    input_go_on(0);
     say("back to the desktop");
 }
 
@@ -541,8 +528,8 @@ int view(const struct config *c)
         }
         look_at_remote();
         if (!drawn && news && screen.px) waiting();
-        int x, y, buttons;
-        if (there && shell.pointer && !input_pointer(&x, &y, &buttons)) {              // the mouse was unplugged
+        int x, y;
+        if (there && shell.pointer && !input_pointer(&x, &y)) {              // the mouse was unplugged
             shell.pointer = false;
             shell_pointer(&shell, &desk, x, y, shell.buttons);
             shell.moved = true;
