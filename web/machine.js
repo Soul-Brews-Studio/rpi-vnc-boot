@@ -19,6 +19,7 @@ let live = false;                                              // the picture is
 let viewer = false;                                            // our program is there, with its desktop
 let ready = false;                                             // it has the whole picture of the demo computer, and waits for a click on "Show it"
 let shown = false;                                             // the screen of the demo computer is on the monitor
+let arrived = () => {};                                        // see hands.js
 let over = false;                                              // the emulator has stopped or could not start, and does not come back
 let loaded = false, megabytes = '';
 
@@ -113,7 +114,7 @@ async function start() {
       time('serial');
       if (line.includes('] on the screen: ')) { time('viewer'); viewer = true; }
       if (line.includes('] the picture of ')) { time('ready'); ready = true; }
-      if (line.includes('PICTURE on the screen')) { time('shown'); shown = true; }
+      if (line.includes('PICTURE on the screen')) { time('shown'); arrived(); shown = true; }
       if (line.includes('back to the desktop')) shown = false;
       if (line.includes(' ended after ')) ready = shown = false;
       say(line.replace(/\r/g, ''));
@@ -131,7 +132,7 @@ async function start() {
   window.pi = pi;
   if (over) return;
   window.cable = network(pi, () => over);
-  hands(pi, screen, () => over, () => live && viewer, 20);     // until then nothing on the monitor wants them
+  arrived = hands(pi, screen, () => over, () => live && viewer, 20);           // until then nothing on the monitor wants them
   let ticks = 0, silent = 0;
   setInterval(() => {                                          // QEMU can also end by itself, as with a command line that it does not like
     const now = pi._page_ticks();

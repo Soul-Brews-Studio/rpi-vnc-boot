@@ -20,7 +20,7 @@ size=960x540                                                   # of the monitor.
 
 # Emulator, download, cable, keys and mouse are those of the page of rpi-vnc-openwrt
 sister=$work/openwrt
-sister_commit=e7dc5d5a85ef2f86bcdb946c36250c4ac08bcfda
+sister_commit=1c5dcba04494fdb47944f43e867b96988ccd134c
 
 in_tools() {
   docker run --rm --init --user "$(id -u):$(id -g)" --name "vnc-boot-web-$$" --network none --cpus "${CPUS:-4}" --memory 3g --memory-swap 3g -e HOME=/tmp \
