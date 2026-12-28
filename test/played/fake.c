@@ -74,6 +74,20 @@ int __wrap_ioctl(int fd, unsigned long question, ...)
     return __real_ioctl(fd, question, answer);
 }
 
+// "slow": how many seconds a small processor needs to draw all of the desktop
+void __real_screen_show(struct screen *s, int x, int y, int w, int h);
+void __wrap_screen_show(struct screen *s, int x, int y, int w, int h)
+{
+    double seconds = 0;
+    FILE *f = w == s->w && h == s->h ? fopen("/t/slow", "r") : NULL;
+    if (f) {
+        if (fscanf(f, "%lf", &seconds) != 1) seconds = 0;
+        fclose(f);
+    }
+    if (seconds > 0) poll(NULL, 0, seconds * 1000);
+    __real_screen_show(s, x, y, w, h);
+}
+
 // "net": wired radio wifi cable address, like 1 1 0 1 127.0.0.1 or 0 1 1 0 -. A cable of -1: the port is still off
 void __wrap_net_state(struct net *n)
 {

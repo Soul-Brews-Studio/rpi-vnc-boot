@@ -24,13 +24,13 @@ def wait(found, seconds=8):
 
 
 class Server(threading.Thread):                                # just enough of VNC. It writes down keys and pointer
-    def __init__(self, w=640, h=400, host="127.0.0.1", port=5900, name="Fake", seed=7, slow=0):
+    def __init__(self, w=640, h=400, host="127.0.0.1", port=5900, name="Fake", seed=7, slow=0, pieces=1):
         super().__init__(daemon=True)
-        self.w, self.h, self.name_, self.slow, self.seed = w, h, name, slow, seed
+        self.w, self.h, self.name_, self.slow, self.seed, self.pieces = w, h, name, slow, seed, pieces
         self.heard, self.logins, self.asked, self.frozen, self.kind = [], 0, 0, False, 1
         self.paint()
         self.listen = socket.create_server((host, port), reuse_port=True)
-        self.line, self.lock = None, threading.Lock()
+        self.line, self.lock, self.took = None, threading.Lock(), None
         self.start()
 
     def paint(self):
@@ -47,7 +47,7 @@ class Server(threading.Thread):                                # just enough of 
             threading.Thread(target=self.client, args=(line,), daemon=True).start()
 
     def client(self, line):
-        self.line = line
+        self.line, self.began, self.took = line, time.time(), None
         try:
             self.talk(line)
         except (OSError, EOFError):
@@ -67,9 +67,10 @@ class Server(threading.Thread):                                # just enough of 
         with self.lock: self.line.sendall(struct.pack(">BxH", 0, 1) + struct.pack(">HHHHi", x, y, 4, 2, 7) + bytes((0x40, 1, 3)) + bytes(sum(colors, ())) + bytes(at))
 
     def resize(self, w, h):
-        self.w, self.h = w, h
-        self.paint()
-        with self.lock: self.line.sendall(struct.pack(">BxH", 0, 1) + struct.pack(">HHHHi", 0, 0, w, h, -223))
+        with self.lock:                                        # nobody gets a picture of the new size who does not know it yet
+            self.w, self.h = w, h
+            self.paint()
+            self.line.sendall(struct.pack(">BxH", 0, 1) + struct.pack(">HHHHi", 0, 0, w, h, -223))
 
     def talk(self, s):
         def get(n):
@@ -94,9 +95,12 @@ class Server(threading.Thread):                                # just enough of 
             elif kind == 3:
                 changes, x, y, w, h = struct.unpack(">BHHHH", get(9))
                 self.asked += 1
-                if not changes or size != (self.w, self.h):
-                    if (w, h) != (1, 1): x, y, w, h, size = 0, 0, self.w, self.h, (self.w, self.h)
-                    with self.lock: s.sendall(struct.pack(">BxH", 0, 1) + self.rect(x, y, w, h))
+                if changes and size and (w, h) != (1, 1) and not self.took: self.took = time.time() - self.began   # it has the first picture
+                with self.lock:
+                    if not changes or size != (self.w, self.h):
+                        if (w, h) != (1, 1): x, y, w, h, size = 0, 0, self.w, self.h, (self.w, self.h)
+                        n = min(self.pieces, h); at = [y + h * i // n for i in range(n + 1)]
+                        s.sendall(struct.pack(">BxH", 0, n) + b"".join(self.rect(x, a, w, b - a) for a, b in zip(at, at[1:])))
             elif kind == 4:
                 down, key = struct.unpack(">BxxI", get(7))
                 self.heard.append((key, bool(down)))
@@ -115,11 +119,11 @@ class Server(threading.Thread):                                # just enough of 
 
 
 class Pi:
-    def __init__(self, card="server = 127.0.0.1\n", monitor="1280x720x32 16", net="1 1 0 1 127.0.0.1", servers="", wifi="", program="/work/test/" + sys.argv[1]):
+    def __init__(self, card="server = 127.0.0.1\n", monitor="1280x720x32 16", net="1 1 0 1 127.0.0.1", servers="", wifi="", slow="", program="/work/test/" + sys.argv[1]):
         os.makedirs("/dev/input", exist_ok=True); os.makedirs("/t", exist_ok=True); os.makedirs("/run/vnc-boot", exist_ok=True)
         for f in pathlib.Path("/dev/input").iterdir(): f.unlink()
         pathlib.Path("/t/vnc.txt").write_text(card)
-        self.servers(servers); self.net(net); self.wifi(wifi)
+        self.servers(servers); self.net(net); self.wifi(wifi); self.slow(slow)
         self.lines, self.at = {}, (0, 0)
         self.monitor(monitor)
         self.log_file = open("/t/log", "w+")
@@ -141,6 +145,7 @@ class Pi:
     def net(self, how): self.file("/t/net", how)
     def wifi(self, how): self.file("/run/vnc-boot/wifi", how)
     def servers(self, how): self.file("/t/servers", how)
+    def slow(self, how): self.file("/t/slow", how)
     def log(self): return pathlib.Path("/t/log").read_text(errors="replace")
 
     def says(self, what, seconds=8, before=0):

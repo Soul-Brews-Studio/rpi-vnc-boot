@@ -28,8 +28,6 @@ static const struct config *conf;
 // Touched only in one's turn, like all of "remote"
 static rfbClient *vnc;                                         // NULL: not logged in
 static uint32_t *picture;                                      // the server's screen as it sent it
-static long missing;                                           // pixels that it lacks before it is complete ...
-static double resized;                                         // ... since it got this size
 static int line = -1;                                          // our own hold on the socket: to hang up, whatever libvncclient is doing with it
 static double dialled, asked;                                  // when the log-in began, 0: none goes on; our last question for a sign of life
 static const char *stop;                                       // why the main loop has hung up
@@ -39,6 +37,8 @@ static _Atomic double heard;                                   // the server's l
 static atomic_ullong received;
 static _Thread_local char library[200];                        // the last word of libvncclient
 static bool wants_password, first;                             // only the thread of the connection knows them; first: see ReadFromRFBServer
+static long missing;                                           // nor any other these: pixels that the picture lacks before it is complete ...
+static double resized;                                         // ... since it got this size
 
 // ---- turns
 
@@ -106,20 +106,23 @@ static rfbBool new_size(rfbClient *c)
 static void new_pixels(rfbClient *c, int x, int y, int w, int h)
 {
     (void)c;
+    if (!remote.complete) {                                    // until all of it is there, nobody sees it: no blinking, no half pictures
+        missing -= (long)w * h;
+        return;
+    }
     my_turn();
-    if (remote.complete) view_pixels((struct rect){ x, y, w, h });
-    else missing -= (long)w * h;                               // until all of it is there, nobody sees it: no blinking, no half pictures
+    view_pixels((struct rect){ x, y, w, h });
     your_turn();
 }
 
 static void all_pixels(rfbClient *c)
 {
     (void)c;
+    if (remote.complete || (missing > 0 && now() - resized <= 5)) return;
     my_turn();
-    const bool done = !remote.complete && (missing <= 0 || now() - resized > 5);
-    remote.complete |= done;
+    remote.complete = true;
     your_turn();
-    if (done) view_news();
+    view_news();
 }
 
 static char *password(rfbClient *c)

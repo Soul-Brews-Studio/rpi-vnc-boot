@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <gcrypt.h>
 #include <linux/kd.h>
+#include <math.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -93,7 +94,8 @@ void view_pixels(struct rect r)
     show((struct rect){ left + r.x, top + r.y, r.w, r.h });
 }
 
-// ---- the desktop
+// ---- the desktop. It belongs to the main loop alone, so what takes long is done while the others have their turn: a small processor needs a
+//      second or more to draw all of it, and each piece of a picture that comes in would wait for that
 
 static bool connected(void) { return remote.ready && !remote.another; }        // to the one that we want: the last one may need a moment to end
 
@@ -110,7 +112,9 @@ static const struct canvas *wall(int step, bool trouble)       // a picture for 
             free(ready.px);
             ready = (struct canvas){ malloc((size_t)screen.w * screen.h * sizeof *ready.px), screen.w, screen.h };
         }
+        your_turn();
         if (ready.px && !paint_picture(&ready, art[i].at, art[i].end - art[i].at)) free(ready.px), ready.px = NULL;
+        my_turn();
         which = i;
         shell.all = true;
     }
@@ -127,6 +131,7 @@ static unsigned clock_ms(void) { return (unsigned long long)(now() * 1000); }
 static void move(void)                                         // several times a second while something goes on, and for each move of the mouse
 {
     struct rect r[DESK_MOVES] = { { 0, 0, screen.w, screen.h } };
+    your_turn();
     if (starting) {
         desk_start(&monitor, (now() - began) * 1000, !begun);
         begun = true;                                          // from now on only the bar grows
@@ -134,11 +139,13 @@ static void move(void)                                         // several times 
         desk_move(&monitor, &still, &desk, &shell, clock_ms(), r);
     }
     show_parts(r);
+    my_turn();
 }
 
 static void paint(void)                                        // all of the desktop
 {
     struct rect r[DESK_MOVES];
+    your_turn();
     if (still.px && behind.px) {
         desk_draw(&still, &behind, &desk, &shell);
         memcpy(screen.px, still.px, (size_t)screen.w * screen.h * sizeof *still.px);
@@ -148,6 +155,7 @@ static void paint(void)                                        // all of the des
         desk_draw(&monitor, &monitor, &desk, &shell);
     }
     screen_show(&screen, 0, 0, screen.w, screen.h);
+    my_turn();
 }
 
 static void list_servers(void)
@@ -275,7 +283,6 @@ static void waiting(void)                                      // the desktop wi
     words(&n);
     if (!still.px) still = empty();
     if (!behind.px) behind = empty();
-    desk.wall = wall(desk.words.step, desk.words.trouble == STUCK);
     desk.address = n.address;
     desk.seconds = now() - remote.since;
     desk.fixed = set_up && strcasecmp(conf->address, "dhcp") && n.wifi == !!*conf->wifi;             // see setup.c: it is for one card
@@ -293,6 +300,7 @@ static void waiting(void)                                      // the desktop wi
     desk.h = remote.h;
     desk.load = stats ? &load : NULL;
     list_servers();
+    desk.wall = wall(desk.words.step, desk.words.trouble == STUCK);                    // after all that comes from the others
     shell_news(&shell);
     int x, y;
     shell.pointer = input_pointer(&x, &y);
@@ -521,13 +529,17 @@ int view(const struct config *c)
         if (input_init("us", on)) return 1;
     }
     remote_start(conf);
-    for (double second = 0, painted = 0, moved = 0;;) {
+    for (double second = 0, painted = 0, moving = 0;;) {        // moving: when something moves the next time
         if (now() >= second) {
             every_second();
             second = now() + 1;
         }
         look_at_remote();
-        if (!drawn && news && screen.px) waiting();
+        if (!drawn && news && screen.px) {
+            const double start = now();
+            waiting();
+            second = fmax(second, 2 * now() - start);          // a small processor has other work, too: half of the time is for that
+        }
         int x, y;
         if (there && shell.pointer && !input_pointer(&x, &y)) {              // the mouse was unplugged
             shell.pointer = false;
@@ -545,11 +557,12 @@ int view(const struct config *c)
             }
         }
         if (!drawn && screen.px && (starting || (there && desk_busy(&desk)))) {
-            if (now() >= moved + 0.05) {
+            const double start = now();
+            if (start >= moving) {
                 move();
-                moved = now();
+                moving = fmax(now() + 0.05, 2 * now() - start);
             }
-            if (moved + 0.05 < until) until = moved + 0.05;
+            if (moving < until) until = moving;
         }
         struct pollfd p[33] = { { .fd = bell, .events = POLLIN } };
         const int inputs = input_poll(p + 1, 32), ms = (until - now()) * 1000 + 1;

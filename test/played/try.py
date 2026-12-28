@@ -97,6 +97,11 @@ def hangs():                                                   # the desktop doe
     p.says("the server stopped answering", 15)
     s.frozen = False; p.says("the picture of", 10, 1); p.off()
 
+    s.stop(); s = Server(1280, 720, pieces=40); p = Pi(net="1 1 0 0 -", slow="2"); p.says("No network cable", 30)       # nor does the connection
+    p.net("1 1 0 1 127.0.0.1"); wait(lambda: s.took, 60)
+    check(s.took and s.took < 3, f"where the desktop takes two seconds to draw, nothing waits for it: log-in and picture in {s.took or 99:.1f} s", p.log())
+    p.says("PICTURE", 20); p.off()
+
 
 def encrypted():                                               # a real server with TLS. Two threads send there, and a third party holds a lock
     open("/tmp/pass", "wb").write(subprocess.run(["vncpasswd", "-f"], input=b"secret12\n", capture_output=True).stdout); os.chmod("/tmp/pass", 0o600)
@@ -263,5 +268,6 @@ def late():                                                    # ... for what ta
     p.plug(1); p.click(526, 639); p.click(602, 639); time.sleep(0.3); p.save("keyboard"); p.off()
 
 
-globals()[sys.argv[2]]()
+try: globals()[sys.argv[2]]()
+except Exception: print(pathlib.Path("/t/log").read_text(errors="replace")[-3000:]); raise                     # what the viewer said
 print("all ok" if not failed else f"{len(failed)} FAILED: {failed}"); sys.exit(bool(failed))
