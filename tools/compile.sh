@@ -13,10 +13,11 @@ desktop=("$cat"/src/core/{desk,shell,paint,shapes,cat,text}.c)
 { aarch64-linux-gnu-gcc -std=gnu17 -O2 -Wall -Wextra -Werror -DRASPBERRY_PI_OS -I"$cat/src/core" -static -o "$to/start-picture" /lab/tools/start-picture.c "${desktop[@]}" -lz -lm \
   && qemu-aarch64 "$to/start-picture" > "$to/start.tga"; } & start=$!
 # --disable-new-dtags: the path also counts for the libraries that libvncclient needs, not only for our own
-aarch64-linux-gnu-gcc -std=gnu17 -O3 -mcpu=cortex-a53 -g -Wall -Wextra -Werror -Wno-stringop-truncation -Wno-format-truncation \
+# 843419 and 835769: two faults of the processor of the Pi 3. Compiler and linker keep away from them
+aarch64-linux-gnu-gcc -std=gnu17 -O3 -mcpu=cortex-a53 -mfix-cortex-a53-835769 -g -Wall -Wextra -Werror -Wno-stringop-truncation -Wno-format-truncation \
   -fstack-protector-strong -D_FORTIFY_SOURCE=3 -D_GNU_SOURCE -DRASPBERRY_PI_OS -I/usr/include/libdrm -I"$cat/src/core" -Wa,-I"$to/art" \
   -o "$to/vnc-boot.debug" /lab/src/*.c /lab/src/art.S "${desktop[@]}" \
-  -lvncclient -lgcrypt -lxkbcommon -ldrm -lz -lm -Wl,-rpath,/opt/vnc-boot/lib -Wl,--disable-new-dtags -Wl,-z,relro,-z,now
+  -lvncclient -lgcrypt -lxkbcommon -ldrm -lz -lm -Wl,-rpath,/opt/vnc-boot/lib -Wl,--disable-new-dtags -Wl,-z,relro,-z,now,--fix-cortex-a53-843419,--fix-cortex-a53-835769
 aarch64-linux-gnu-strip -o "$to/vnc-boot" "$to/vnc-boot.debug"
 wait $start
 # Libraries that Raspberry Pi OS Lite does not have, from Debian's packages of the same release
