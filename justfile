@@ -60,9 +60,9 @@ web *step:
 rm:
     ./run rm
 
-# unit tests of the viewer
-test:
-    ./build test
+# the viewer on this computer: its parts, and all of it with a played monitor, mouse and network (or only some: just test desktop words)
+test *parts:
+    ./build test "$@"
 
 # every case again, on new cards; writes .work/proof/ (or only some parts: just prove pi4 wifi)
 prove *parts:

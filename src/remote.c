@@ -38,7 +38,7 @@ static const char *stop;                                       // why the main l
 static _Atomic double heard;                                   // the server's last sign of life
 static atomic_ullong received;
 static _Thread_local char library[200];                        // the last word of libvncclient
-static bool wants_password;                                    // only the thread of the connection knows it
+static bool wants_password, first;                             // only the thread of the connection knows them; first: see ReadFromRFBServer
 
 // ---- turns
 
@@ -64,6 +64,7 @@ static void library_says(const char *fmt, ...)
     vsnprintf(library, sizeof library, fmt, a);
     va_end(a);
     library[strcspn(library, "\r\n")] = 0;
+    plain(library);
     if (getenv("VNC_BOOT_DEBUG")) say("libvncclient: %s", library);
 }
 
@@ -161,9 +162,10 @@ rfbBool WriteToRFBServer(rfbClient *c, const char *out, unsigned n)
     return sent;
 }
 
-// The same for what comes in, in parts: each of them is a sign of life. libvncclient decodes whatever a server sends, asked for or not, and
-// its decoder for TRLE (15) writes past its memory when the server wants that (0.9.15). We never ask for TRLE: whoever sends the head of
-// such a piece gets no further.
+// The same for what comes in, in parts: each of them is a sign of life. libvncclient does whatever a server wants, asked for or not:
+// - A server of the oldest kind (3.3) picks the way to log in alone. Those have two; libvncclient would go along with all that it knows.
+// - Its decoder for TRLE (15) writes past its memory when the server wants that (0.9.15). We never ask for TRLE: whoever sends the head of
+//   such a piece gets no further.
 rfbBool ReadFromRFBServer(rfbClient *c, char *out, unsigned n)
 {
     static rfbBool (*library_read)(rfbClient *, char *, unsigned);
@@ -174,11 +176,29 @@ rfbBool ReadFromRFBServer(rfbClient *c, char *out, unsigned n)
         heard = now();
         received += part;
     }
+    if (n == 4 && first && (c->major != 3 || c->minor < 7)) {
+        first = false;
+        if (memcmp(out, "\0\0\0", 3) || (uint8_t)out[3] > rfbVncAuth) {
+            library_says("it wants a way to log in that nobody has asked for");
+            return FALSE;
+        }
+    }
     if (n == sz_rfbFramebufferUpdateRectHeader && !memcmp(out + 8, "\0\0\0\x0f", 4)) {
         library_says("it sends a kind of picture that we did not ask for (TRLE)");
         return FALSE;
     }
     return TRUE;
+}
+
+// And for the keys of a Mac's way to log in: they are made of a large number from the server. libgcrypt ends the whole program when that is 0
+// or has less than 8 bytes, and with 65535 it would take hours. A Mac sends 128.
+int dh_generate_keypair(uint8_t *ours, uint8_t *open, const uint8_t *gen, size_t gen_size, const uint8_t *prime, size_t size)
+{
+    static int (*library_keys)(uint8_t *, uint8_t *, const uint8_t *, size_t, const uint8_t *, size_t);
+    if (!library_keys) *(void **)&library_keys = dlsym(RTLD_NEXT, "dh_generate_keypair");
+    bool some = false;
+    for (size_t i = 0; i < size; i++) some |= prime[i];
+    return some && size >= 8 && size <= 1024 && library_keys && library_keys(ours, open, gen, gen_size, prime, size);
 }
 
 // ---- which server
@@ -357,6 +377,7 @@ static rfbClient *log_in(int fd, const struct call *to, char *why, size_t room, 
     c->GetCredential = credential;
     *library = 0;
     wants_password = false;
+    first = true;
     my_turn();
     dialled = now();
     your_turn();
@@ -367,15 +388,15 @@ static rfbClient *log_in(int fd, const struct call *to, char *why, size_t room, 
     your_turn();
     if (in) return c;
     const bool silent = stopped || strstr(library, "timed out");
-    if (wants_password && silent) {
+    if (strstr(library, "too large")) {
+        snprintf(why, room, "%c%s", toupper(*library), library + 1);
+    } else if (wants_password && silent) {
         snprintf(why, room, "The server got the password, but gives no answer");
     } else if (wants_password) {
         snprintf(why, room, *conf->password ? "The server does not accept the password in vnc.txt" : "The server wants a password; put it into vnc.txt");
         *pause = 30;                                           // many servers lock out who tries too often
     } else if (!*conf->user && (strstr(library, ": 30") || strstr(library, ", 30"))) {         // the ways to log in that it offers
         snprintf(why, room, "It wants an account, as a Mac does: fill in user and password in vnc.txt");
-    } else if (strstr(library, "too large")) {
-        snprintf(why, room, "%c%s", toupper(*library), library + 1);
     } else {
         snprintf(why, room, "It does not speak VNC with us: %s", stopped ? stopped : *library ? library : "it closed the connection");
     }
@@ -393,6 +414,7 @@ static void stay_connected(rfbClient *c)                       // until it is ov
     vnc = c;
     snprintf(name, sizeof name, "%s", remote.server);
     snprintf(remote.name, sizeof remote.name, "%s", c->desktopName ? c->desktopName : "");
+    plain(remote.name);
     remote.ready = true;
     remote.last = remote.chosen;
     remote.since = heard = asked = now();

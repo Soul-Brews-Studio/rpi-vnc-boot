@@ -222,8 +222,7 @@ def server(what, *rest):
         sys.exit(__doc__)
     inside("/lab/tools/testserver.sh", "stop")          # whatever was there before; also a relay to a real computer
     if what == "start":
-        inside("/lab/tools/testserver.sh", "start", random.randint(100, 999), rest[0] if rest else "1280x720", *rest[1:], detach=True)
-        time.sleep(1)
+        inside("/lab/tools/testserver.sh", "start", random.randint(100, 999), rest[0] if rest else "1280x720", *rest[1:])      # until its picture is there
     elif what == "real":
         if not (RUN / "only").exists():
             if unserve():

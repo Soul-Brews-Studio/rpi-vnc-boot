@@ -141,8 +141,12 @@ awk '/^Vm(RSS|HWM)/ { print int($2 / 1024) }' /proc/$(systemctl show -P MainPID 
 
     def typed(self, text, first=None):                         # the names of the keys, when TEXT is typed on the Pi after the keys FIRST
         said = self.recorded(lambda: (self.run("press", first) if first else None, self.run("type", text)))
-        names = dict(re.findall(r"keycode +(\d+) = (\S+)", self.exec("xmodmap -pke")))
-        return [names.get(c, c) for c in re.findall(r"\(RawKeyPress\)\n(?:(?!EVENT).*\n)*? *detail: (\d+)", said)]
+        names, keys, down = dict(re.findall(r"keycode +(\d+) = (\S+)", self.exec("xmodmap -pke"))), [], set()
+        for what, code in re.findall(r"\(RawKey(Press|Release)\)\n(?:(?!EVENT).*\n)*? *detail: (\d+)", said):
+            if what == "Press" and code not in down:           # still down: on a busy computer it takes so long that Linux repeats the key
+                keys.append(names.get(code, code))
+            (down.add if what == "Press" else down.discard)(code)
+        return keys
 
 
 def start(pi):
@@ -192,11 +196,11 @@ def desk(pi):                                                  # the desktop und
             time.sleep(0.1)
         return good
 
-    def lit(at):                                               # a window with its red button lit, which only the first one has? Its place
-        return colours((at[0] + 18, at[1] + 19)) == [[255, 95, 87]]
+    def lit(at, by=1):                                         # a window with its red button lit, which only the first one has? Its place
+        return colours((int(by * (at[0] + 18)), int(by * (at[1] + 19)))) == [[255, 95, 87]]
 
-    def front(at):
-        return until(lambda: lit(at))
+    def front(at, by=1):
+        return until(lambda: lit(at, by))
 
     def arrived(x, y):                                         # the pointer: a black arrow with a white edge
         def sees():
@@ -225,13 +229,14 @@ def desk(pi):                                                  # the desktop und
     pi.run("set", "desktop = yes")
     pi.run("key")
     pi.run("power", "on")
-    pi.wait("monitor", "monitor: ")
-    time.sleep(0.7)
-    pi.shot("start-screen")
-    white, ink = pi.exec("""/usr/bin/python3 -I -c 'from PIL import Image
+    def ink():                                                 # it is there for some seconds only, so look at once and again
+        pi.shot("start-screen")
+        return pi.exec("""/usr/bin/python3 -I -c 'from PIL import Image
 i = Image.open("/pi/shown.png").convert("L"); h = i.crop((500, 60, 780, 500)).histogram()
-print(i.getpixel((5, 5)) == i.getpixel((1270, 700)) == 255, sum(h[:60]) > 3000)'""").split()
-    pi.say(white == ink == "True", "the first seconds: the kitten in ink on white, proof/start-screen.png")
+print(i.getpixel((5, 5)) == i.getpixel((1270, 700)) == 255 and sum(h[:60]) > 3000)'""").strip() == "True"
+
+    pi.wait("monitor", "monitor: ")
+    pi.say(until(ink), "the first seconds: the kitten in ink on white, proof/start-screen.png")
     pi.wait("picture in memory", "the picture of .* is ready", 60)
     pi.wait("tablet", "points at a place", 10)
     time.sleep(3)
@@ -274,10 +279,12 @@ print(i.getpixel((5, 5)) == i.getpixel((1270, 700)) == 255, sum(h[:60]) > 3000)'
     pi.run("move", -240, -221)                                 # to the title of the first window
     good &= arrived(400, 139)
     pi.run("hold", "left")
+    time.sleep(SLOW)                                           # or QEMU tells the Pi both at once
     pi.run("move", 100, -30)
     pi.run("move", 100, -30)
     good &= arrived(600, 79) and front((276, 58))
     pi.run("release", "left")
+    time.sleep(SLOW)                                           # the same: else the window goes along for the first bit
     pi.run("move", 0, 300)
     pi.say(good and arrived(600, 379) and lit((276, 58)), "a USB mouse drags the window 200 to the right and 60 up; then it stays there")
     pi.shot("dragged")
@@ -286,12 +293,13 @@ print(i.getpixel((5, 5)) == i.getpixel((1270, 700)) == 255, sum(h[:60]) > 3000)'
     pi.wait("end of the connection", "ended after", 30)
     time.sleep(3)
     pi.shot("desktop-server-gone")
-    pi.say(pi.count("PICTURE on") == 3, "the server goes: the desktop stays, proof/desktop-server-gone.png")
+    same = lambda: pi.count("PICTURE on") == 3 and pi.count("monitor: ") == 1 and lit((276, 58))             # the dragged window: it is the same program
+    pi.say(same(), "the server goes: the desktop stays, proof/desktop-server-gone.png")
     ready = pi.count("the picture of .* is ready")
     pi.server("start")
     pi.wait("connection", "the picture of .* is ready", 60, ready)
     time.sleep(2)
-    pi.say(pi.count("PICTURE on") == 3, "it is there again: connected, and the desktop is still there, as somebody was using it")
+    pi.say(same(), "it is there again: connected, and the desktop is still there, as somebody was using it")
     (PROOF / "desk.log").write_text(pi.log())
 
     pi.run("power", "off")
@@ -302,7 +310,7 @@ print(i.getpixel((5, 5)) == i.getpixel((1270, 700)) == 255, sum(h[:60]) > 3000)'
     pi.wait("tablet", "points at a place", 10)
     for x, y in dock.values():
         click(x * 3 // 2, y * 3 // 2)
-    good = front([v * 3 // 2 for v in windows["picture"]])
+    good = front(windows["picture"], 1.5)
     pi.shot("desktop-1920x1080")
     before = pi.own()
     for _ in range(5):

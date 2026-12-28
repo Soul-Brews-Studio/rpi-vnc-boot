@@ -178,7 +178,7 @@ class Pi:
         with open("/dev/fb0", "rb") as f: data = f.read(self.row * self.h)
         return Image.frombuffer("RGB", (self.w, self.h), data, "raw", "BGRX" if self.bits == 32 else "BGR;16", self.row, 1)
 
-    def save(self, name): self.picture().save(f"/pictures/{name}.png")
+    def save(self, name): self.picture().save(f"/pictures/{name}-{sys.argv[1]}.png")
 
     def window(self, x, y):                                    # its red button is there
         r, g, b = self.picture().getpixel((x, y))

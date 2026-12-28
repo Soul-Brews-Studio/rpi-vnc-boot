@@ -54,6 +54,7 @@ bool net_still_ours(int sock);                                 // does this Pi s
 // ---- find.c: VNC servers that announce themselves (mDNS, "_rfb._tcp")
 
 int find_servers(struct found *list, int max, const struct net *n, int ms);
+void plain(char *text);                                          // takes out what a terminal would obey: others write into our log with their names
 
 // ---- screen.c: the monitor
 

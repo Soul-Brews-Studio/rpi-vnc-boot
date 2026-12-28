@@ -74,6 +74,11 @@ take() {                                                       # in the tool box
   start=$(sfdisk -d /card.img | sed -nE 's/^[^ ]+1 : start= *([0-9]+),.*/\1/p') boot=/card.img@@$((start * 512))
   cp --sparse=always /card.img card.img
   truncate -s 4G card.img
+  # The settings of the page are those of the card, but its desktop stays: a visitor wants to try it
+  mcopy -n -o -i "$boot" ::vnc.txt .
+  sed -i 's/^desktop = no\(\r\?\)$/desktop = yes\1/' vnc.txt
+  grep -q '^desktop = yes' vnc.txt
+  mcopy -n -o -i "card.img@@$((start * 512))" vnc.txt ::
   mcopy -n -o -i "$boot" ::kernel8.img ::initramfs8 ::bcm2711-rpi-4-b.dtb ::cmdline.txt .
   mv bcm2711-rpi-4-b.dtb tree.dtb
   python3 -I /web/tree.py tree.dtb
@@ -89,7 +94,7 @@ words() {                                                      # words first | l
     "bcm2708_fb.fbwidth=${size%x*}" "bcm2708_fb.fbheight=${size#*x}" bcm2708_fb.fbdepth=32 bcm2708_fb.fbswap=1 nr_cpus=1)
   text=$(sed 's/console=serial0,115200 //' "$mine/card/cmdline.txt")
   if [ "$1" = first ]; then more+=("${first[@]}")
-  else more+=("${later[@]}") text=$(sed -E 's/console=tty3/console=tty1/; s/ (quiet|loglevel=3|logo\.nologo|resize)\b//g' <<< "$text"); fi
+  else more+=("${later[@]}") text=$(sed -E 's/console=tty3/console=tty1/; s/ (quiet|loglevel=3|(fullscreen_logo|vt\.default_)[^ ]*|resize)\b//g' <<< "$text"); fi
   text="$text ${more[*]}"
   [ ${#text} -lt 2048 ] || { echo "that is more than Linux reads: ${#text} letters" >&2; exit 1; }
   echo "$text"

@@ -1,9 +1,12 @@
 """looks.py SECONDS: starts with the Pi, looks at its monitor ten times a second until the picture of the server is there, and says what was on it.
-Whatever is neither black from edge to edge, nor the kitten, nor the desktop, nor that picture goes to /pi/other-N.png. Ends with 0 if
-nothing did. A look may meet the moment in which one of these pictures takes the place of another: then each pixel is from one of them."""
+Whatever is neither black or white from edge to edge, nor the kitten, nor the desktop, nor that picture goes to /pi/other-N.png. Ends with 0
+if nothing did. A look may meet the moment in which one of these pictures takes the place of another: then each pixel is from one of them,
+except where something moves (MOVES), as the first one has gone on since the last look."""
 import json, socket, sys, time
 from PIL import Image, ImageChops
 
+# On a monitor of 1280x720: the bar under the kitten; in the window its bar and the time; the dock; the clock in the menu bar
+MOVES = (530, 570, 750, 584), (76, 390, 616, 430), (470, 580, 810, 720), (1000, 0, 1280, 30)
 sent = Image.open("/pi/sent.png").convert("RGB").tobytes()
 while True:                                                     # QEMU is just starting
     s = socket.socket(socket.AF_UNIX)
@@ -29,14 +32,17 @@ def what(i):
     w, h = i.size
     if i.tobytes() == sent: return "the picture of the server"
     if not any(high for _, high in i.getextrema()): return "black"
-    if i.getpixel((5, 5)) == i.getpixel((w - 10, h - 20)) == (255, 255, 255): return "the kitten"
+    if all(low == 255 for low, _ in i.getextrema()): return "white"
+    if i.getpixel((5, 5)) == i.getpixel((w - 10, h - 20)) == i.getpixel((5, h - 1)) == (255, 255, 255): return "the kitten"
     if i.getpixel((98, 137)) == (255, 95, 87): return "the desktop"      # the red button of its window
     return "something else"
 
 
-def differs(a, b):                                              # 0 where a pixel is the same
+def differs(a, b):                                              # 0 where a pixel is the same, or something moves
     red, green, blue = ImageChops.difference(a, b).split()
-    return ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    new = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    for area in MOVES: new.paste(0, area)
+    return new
 
 
 qmp("qmp_capabilities")

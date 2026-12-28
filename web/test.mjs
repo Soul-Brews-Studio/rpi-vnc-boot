@@ -1,4 +1,4 @@
-// Tries the page in a Chrome without a window, as a visitor would: the film, the Pi that goes on, the screen of the demo computer, the keyboard.
+// Tries the page in a Chrome without a window, as a visitor would: the film, the Pi that goes on, its desktop, the screen of the demo computer, the keys.
 //   node --experimental-websocket test.mjs FOLDER URL      (web/build test does that; one to three minutes). Pictures of what it saw go to FOLDER
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -54,6 +54,10 @@ const type = async letters => {                                // all at once: n
   for (const c of letters) for (const type of ['keyDown', 'keyUp']) all.push(send('Input.dispatchKeyEvent', { type, code: c === ' ' ? 'Space' : 'Key' + c.toUpperCase(), key: c }));
   await Promise.all(all);
 };
+const press = async (...codes) => {                            // all down, then all up again
+  for (const code of codes) await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', code });
+  for (const code of codes.reverse()) await send('Input.dispatchKeyEvent', { type: 'keyUp', code });
+};
 // The monitor of the Pi and the screen of the demo computer (which is larger), both as 96 x 54 points: how far apart are they, of 255
 const apart = `(() => {
   const small = from => { const c = new OffscreenCanvas(96, 54).getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(from, 0, 0, 96, 54); return c.getImageData(0, 0, 96, 54).data; };
@@ -79,15 +83,20 @@ const lines = await ask('log.textContent');
 check(lines.indexOf('Linux version') < lines.indexOf('here this Pi was saved') && /here this Pi was saved.*\n.*\[ +\d+\.\d+\]/.test(lines), 'the serial port has both, and a line between them');
 await shot('2-live');
 await need(await until('measured.viewer', 150), 'our program is there', passed());
-await until('screen.width === 960 && !document.getElementById("bar").hidden || measured.shown', 20);
 await shot('3-viewer');
-await need(await until('measured.shown', 120), 'the screen of the demo computer', passed());
+await need(await until('measured.ready', 150), 'its desktop has found the demo computer, and has its picture', passed());
+await sleep(3000);
+await shot('4-desktop');
+check(await ask('tag.hidden'), 'nothing of the page lies on it');
+check(!await ask('measured.shown'), 'the desktop stays', await ask('state.textContent'));
+let from = performance.now();
+await click(284 / 1280, 295 / 720);
+await need(await until('measured.shown', 60), 'a click on "Show it", and there is the screen of the demo computer', `${((performance.now() - from) / 1000).toFixed(1)} s`);
 let least = 255;
 for (const end = performance.now() + 20000; least > 4 && performance.now() < end; await sleep(200)) least = Math.min(least, await ask(apart));
 check(least <= 4, 'the same picture, smaller', `${least.toFixed(1)} of 255 apart`);
-check(await ask('tag.hidden'), 'nothing of the page lies on it');
 await click(0.3, 0.2);
-let from = performance.now();
+from = performance.now();
 await type('a');
 check(await until('cable.demo.desktop.text === "a"', 60), 'a letter gets there', `${((performance.now() - from) / 1000).toFixed(1)} s`);
 from = performance.now();
@@ -95,8 +104,15 @@ await type(' cat in a browser');
 check(await until('cable.demo.desktop.text === "a cat in a browser"', 60), 'and 17 more, typed at once', `${((performance.now() - from) / 1000).toFixed(1)} s`);
 await sleep(3000);
 check(await ask('cable.demo.desktop.text') === 'a cat in a browser', 'no key hangs', JSON.stringify(await ask('cable.demo.desktop.text')));
-await shot('4-typed');
+await shot('5-typed');
 console.log(`      ${await ask('state.textContent')}`);
+from = performance.now();
+await press('ControlLeft', 'AltLeft', 'KeyD');
+check(await until('!document.getElementById("screen").classList.contains("picture")', 60), 'Ctrl+Alt+D: the desktop is back', `${((performance.now() - from) / 1000).toFixed(1)} s`);
+await type('xyz');
+await sleep(8000);
+check(await ask('cable.demo.desktop.text') === 'a cat in a browser', 'what is typed there stays there', JSON.stringify(await ask('cable.demo.desktop.text')));
+await shot('6-desktop-again');
 check(await ask('document.getElementById("off").hidden'), 'the emulator runs', await ask('JSON.stringify(measured)'));
 check(!/EXT4-fs error|I\/O error|Kernel panic|segfault/.test(await ask('log.textContent')), 'the card has all that was asked for');
 const others = asked.filter(u => !u.startsWith(new URL(url).origin) && !/^(data|blob):/.test(u));

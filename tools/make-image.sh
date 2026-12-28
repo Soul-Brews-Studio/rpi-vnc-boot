@@ -68,11 +68,13 @@ debugfs -w -f "$script" "$root" > "$tmp/debugfs.log" 2>&1
 # debugfs goes on after an error, and says so only in its output
 if grep -vE '^debugfs|^Allocated inode|^$' "$tmp/debugfs.log"; then echo "debugfs had errors, see above" >&2; exit 1; fi
 
-echo "3. boot partition: vnc.txt, and a quiet start"
+echo "3. boot partition: vnc.txt, and a quiet start with our kitten"
 mcopy -i "$boot" ::cmdline.txt "$tmp/cmdline.old" && mcopy -i "$boot" ::config.txt "$tmp/config.old"
-# Boot messages go to the text console 3 instead of the screen. The serial port still has them.
+# Boot messages go to the text console 3 instead of the screen. The serial port still has them. On the screen the kernel shows our kitten
+# (tools/start-picture.c) until our program does, and what is left of the text console there has white paper (vt.default_...), as she has.
 sed -E "${by_name[@]}" -e 's/console=tty1/console=tty3/' \
-    -e 's/$/ quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0 systemd.show_status=no systemd.getty_auto=no/' \
+    -e 's/$/ quiet loglevel=3 vt.global_cursor_default=0 consoleblank=0 systemd.show_status=no systemd.getty_auto=no/' \
+    -e 's/$/ fullscreen_logo=1 fullscreen_logo_name=catlab.tga vt.default_red=255 vt.default_grn=255 vt.default_blu=255/' \
     "$tmp/cmdline.old" > "$tmp/cmdline.txt"
 grep -q ' root=UUID=' "$tmp/cmdline.txt" || { echo "cmdline.txt is not as expected" >&2; exit 1; }
 # The display driver sets 256 MB aside for its pictures, and one of ours has 9. With that, Ubuntu ran out of memory at the start of a 3A+,
@@ -88,8 +90,15 @@ dtparam=cma-128\
 { cat "$tmp/config.new"; printf '\n# rpi-vnc-boot: no rainbow picture, no wait at the start\ndisable_splash=1\nboot_delay=0\n'; } > "$tmp/config.txt"
 sed 's/$/\r/' /lab/image/boot/vnc.txt > "$tmp/vnc.txt"       # line ends that Windows, macOS and Linux all show well
 mcopy -o -i "$boot" "$tmp/cmdline.txt" "$tmp/config.txt" "$tmp/vnc.txt" ::
+# The kernel looks for her in the initramfs. It reads one archive after the other, so ours goes behind the one that is there
+mkdir -p "$tmp/start/usr/lib/firmware" && cp "$arm/start.tga" "$tmp/start/usr/lib/firmware/catlab.tga"
+(cd "$tmp/start" && echo usr/lib/firmware/catlab.tga | cpio -o -H newc -R 0:0 --quiet | gzip -9n) > "$tmp/start.gz"
+for i in initramfs8 initramfs_2712; do
+  mcopy -n -o -i "$boot" "::$i" "$tmp/$i" && truncate -s %4 "$tmp/$i" && cat "$tmp/start.gz" >> "$tmp/$i" && mcopy -o -i "$boot" "$tmp/$i" ::
+done
 
 echo "4. check the result"
+python3 -Ic 'import sys; d = open(sys.argv[1], "rb").read()[18:]; n = len({d[i:i + 3] for i in range(0, len(d), 3)}); sys.exit(0 if n <= 224 else f"the kernel takes 224 colours, and our kitten has {n}")' "$arm/start.tga"
 e2fsck -fn "$root" > "$tmp/fsck.log" 2>&1 || { cat "$tmp/fsck.log" >&2; exit 1; }
 have() { debugfs -R "stat $1" "$root" 2>/dev/null | grep -q 'Inode:' || { echo "missing in the image: $1" >&2; exit 1; }; }
 have /usr/share/common-licenses/GPL-3                        # that of the finished viewer

@@ -95,7 +95,7 @@ def hangs():                                                   # the desktop doe
     quiet = slowest(); s.frozen = True; time.sleep(3.5); frozen = slowest()
     check(frozen < quiet + 0.4, f"the pointer follows the hand in {quiet * 1000:.0f} ms, and in {frozen * 1000:.0f} ms when the server hangs", frozen)
     p.says("the server stopped answering", 15)
-    s.frozen = False; p.says("is ready", 10, 1); p.off()
+    s.frozen = False; p.says("the picture of", 10, 1); p.off()
 
 
 def encrypted():                                               # a real server with TLS. Two threads send there, and a third party holds a lock
@@ -132,6 +132,37 @@ def encrypted():                                               # a real server w
     storm.terminate(); time.sleep(4.5)
     check(p.log().count("connected to") == 1 and "ended" not in p.log(), "all that on one connection, also when nothing comes for 4 s", p.log())
     x.kill(); p.says("ended after"); p.off()
+
+
+def hostile():                                                 # whoever answers at an address may be anybody
+    def old(kind, *more):                                      # version 3.3: the server alone picks the way to log in
+        return b"RFB 003.003\n", struct.pack(">I", kind) + b"".join(more)
+
+    def account(length, prime):                                # it wants an account, as a Mac does. Its numbers are for the key
+        return b"RFB 003.008\n", bytes((1, 30)), struct.pack(">HH", 2, length) + prime + bytes(length)
+
+    huge = b"RFB 003.008\n", bytes((1, 2)), bytes(16), bytes(4), struct.pack(">HH", 65535, 65535) + bytes((32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0)) + bytes(4)
+    tricks = {"the prime number is 0": account(128, bytes(128)), "   the same in version 3.3, not asked for": old(30, struct.pack(">HH", 2, 128), bytes(256)),
+              "   the same for UltraVNC": old(113, bytes(24)), "a key of 0 bytes": account(0, b""), "   of 4 bytes": account(4, b"\xff" * 4),
+              "   and one that takes hours": account(65535, b"\xff" * 65535), "a way to log in that we do not know": old(20, struct.pack(">I", 1 << 31)),
+              "its screen is too large": huge}
+
+    class Hostile(Server):                                     # one trick for each connection, and then it is as good as any other
+        left, turns = list(tricks.values()), 0
+
+        def talk(self, s):
+            self.turns += 1
+            if not self.left: return super().talk(s)
+            for part in self.left.pop(0):
+                s.sendall(part)
+                if not s.recv(4096): return
+            s.settimeout(3)
+            while s.recv(4096): pass
+    s = Hostile(1280, 720, name="\x1b[31mred\nand more"); p = Pi(card="server = 127.0.0.1\nuser = nat\npassword = secret12\n")
+    for i, what in enumerate(tricks, 2):
+        if not check(wait(lambda: s.turns >= i, 12) and p.process.poll() is None, f"{what}: refused, and the next attempt comes", p.log()): break
+    check("too large for the memory" in p.log() and "accept the password" not in p.log(), "   it says that the screen is too large, and nothing about the password", p.log())
+    p.says("PICTURE"); check("\x1b" not in p.log() and "red" in p.log(), "its name cannot write into a terminal", p.log()); p.off()
 
 
 def monitors():

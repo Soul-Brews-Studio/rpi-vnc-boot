@@ -35,7 +35,7 @@ static struct shell shell;
 static struct found listed[SERVERS + 1];                       // the servers on the desktop, as somebody sees them who clicks
 static struct canvas still, behind;                            // the desktop without what moves; and only what is behind the first window
 static bool there;                                             // the desktop is on the monitor, and somebody can click on it
-static bool starting = true, begun;                            // the first seconds: the cat, and not yet the desktop; and it is on the monitor
+static bool starting, begun;                                   // the first seconds: the cat, and not yet the desktop; and it is on the monitor
 static bool news = true;                                       // the desktop should say something new
 static double began;                                           // this program
 static char told[600];                                         // what the desktop said last
@@ -505,6 +505,12 @@ int view(const struct config *c)
     gcry_control(GCRYCTL_INITIALIZATION_FINISHED, 0);
     if (*c->error) say("%s", c->error);
     if (ioctl(0, KDSETMODE, KD_GRAPHICS)) say("not on a text console (%s): it may write over the picture", strerror(errno));
+    bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    my_turn();
+    began = now();
+    starting = !*c->error && !stats;
+    look_at_monitor();
+    if (starting && screen.px) move();                         // the cat first: the rest may take a second
     if (input_init(c->keyboard, on)) {
         static struct config changed;
         changed = *c;
@@ -513,9 +519,6 @@ int view(const struct config *c)
         say("%s", changed.error);
         if (input_init("us", on)) return 1;
     }
-    bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-    began = now();
-    my_turn();
     remote_start(conf);
     for (double second = 0, painted = 0, moved = 0;;) {
         if (now() >= second) {

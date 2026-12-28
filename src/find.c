@@ -124,6 +124,15 @@ static bool complete(void)                                     // at least one s
     return false;
 }
 
+void plain(char *text)
+{
+    for (uint8_t *t = (uint8_t *)text; *t; t++) {
+        const bool two = *t == 0xc2 && t[1] >= 0x80 && t[1] < 0xa0;                    // the younger half of them has two bytes in UTF-8
+        if (two) *t++ = ' ';
+        if (two || *t < ' ' || *t == 0x7f) *t = ' ';
+    }
+}
+
 static int by_name(const void *a, const void *b) { return strcasecmp(((struct found *)a)->name, ((struct found *)b)->name); }
 
 int find_servers(struct found *list, int max, const struct net *n, int ms)
@@ -165,6 +174,7 @@ int find_servers(struct found *list, int max, const struct net *n, int ms)
             f->name[k++] = records[i].to[j];
         }
         f->name[k] = 0;
+        plain(f->name);
         snprintf(f->host, sizeof f->host, "%s", a->to);
         f->port = srv->port;
     }

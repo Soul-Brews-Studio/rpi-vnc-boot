@@ -15,7 +15,7 @@ The image is a changed copy of Raspberry Pi OS Lite. This is not a product of Ra
 | the desktop, Cat Lab OS | GPL-3.0-or-later | https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal: `desk.c`, `shell.c`, `paint.c`, `shapes.c`, `cat.c` and `text.c` of its `src/core`, with their headers, not changed. `build` names the commit |
 | its letters: Inter 4.1, regular and semibold | SIL Open Font License 1.1: `/opt/vnc-boot/LICENCE-font.txt` on the card | https://github.com/rsms/inter |
 | the large pictures of the kitten | GPL-3.0-or-later, as far as anybody can own them: they are AI-generated | `src/art` of rpi-vnc-baremetal |
-| the sitting kitten in ink | the logo of Cat Lab, our own, drawn again by AI: it may be passed on with this program under GPL-3.0-or-later; as a sign it stands for Cat Lab | `src/art/catlab-ink.png` of rpi-vnc-baremetal |
+| the sitting kitten in ink | the logo of Cat Lab, our own, drawn again by AI: it may be passed on with this program under GPL-3.0-or-later; as a sign it stands for Cat Lab. Also what the kernel shows first: `catlab.tga` in the initramfs | `src/art/catlab-ink.png` of rpi-vnc-baremetal |
 
 | Beside it | Licence | Source |
 |---|---|---|

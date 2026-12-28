@@ -8,7 +8,7 @@
 #   ./build test       tests of the viewer: its parts, and all of it with a played monitor, mouse and network
 #   ./build clean      forget the built image, keep the download
 #
-# Everything lands in .work/ next to this script. Nothing is installed on the host; docker and curl are the only needs.
+# Everything lands in .work/ next to this script. Nothing is installed on the host; docker, curl and git are the only needs.
 set -euo pipefail
 lab=$(cd "$(dirname "$0")" && pwd)
 work=${RPI_VNC_WORK:-$lab/.work}
@@ -27,36 +27,43 @@ cat_lab_commit=CAT_LAB_COMMIT
 tools_tag=rpi-vnc-boot-tools:$(cd "$lab/tools" && { echo "$base_name"; cat Dockerfile virt-kernel.sh virt-init.sh; } | sha256sum | cut -c1-12)
 
 fetch() {
+  cat_lab
   mkdir -p "$work/dl"
   [ -f "$work/dl/$base_name" ] || {
     curl -fL --progress-bar -o "$work/dl/$base_name.part" "$base_url/$base_name"
     mv "$work/dl/$base_name.part" "$work/dl/$base_name"
   }
   (cd "$work/dl" && echo "$base_sha256  $base_name" | sha256sum -c)
-  cat_lab
+}
+
+in_cat_lab() {                                                 # git there, and never in the repository around .work/
+  if [ -L "$work/cat-lab" ]; then git -C "$work/cat-lab" "$@"
+  else git --git-dir="$work/cat-lab/.git" --work-tree="$work/cat-lab" -c advice.detachedHead=false "$@"; fi
 }
 
 cat_lab() {
   local at=$work/cat-lab is
+  mkdir -p "$work"
   if [ ! -e "$at" ]; then
     [ -d "$at.new/.git" ] || git clone -q "$cat_lab" "$at.new"
+    git -C "$at.new" cat-file -e "$cat_lab_commit^{commit}" 2> /dev/null || git -C "$at.new" fetch -q origin
     git -C "$at.new" -c advice.detachedHead=false checkout -q "$cat_lab_commit"
     mv "$at.new" "$at"
   fi
-  local its=(git --git-dir="$at/.git" --work-tree="$at" -c advice.detachedHead=false)      # never the repository around .work/
-  [ ! -L "$at" ] || its=(git -C "$at")
-  is=$("${its[@]}" rev-parse HEAD 2> /dev/null || echo unknown)
+  is=$(in_cat_lab rev-parse HEAD 2> /dev/null || echo unknown)
   [ "$is" != "$cat_lab_commit" ] || return 0
   if [ -L "$at" ]; then echo ".work/cat-lab is your own link: Cat Lab OS at commit $is, not $cat_lab_commit" >&2; return; fi
   echo "Cat Lab OS in .work/cat-lab goes from commit $is to $cat_lab_commit. To build with another one, make .work/cat-lab a link to it" >&2
-  "${its[@]}" cat-file -e "$cat_lab_commit^{commit}" 2> /dev/null || "${its[@]}" fetch -q origin
-  "${its[@]}" checkout -q "$cat_lab_commit"
+  in_cat_lab cat-file -e "$cat_lab_commit^{commit}" 2> /dev/null || in_cat_lab fetch -q origin
+  in_cat_lab checkout -q "$cat_lab_commit"
 }
 
 tools() {
-  docker image inspect "$tools_tag" >/dev/null 2>&1 || docker build -q --no-cache -t "$tools_tag" "$lab/tools" >/dev/null
+  docker image inspect "$tools_tag" > /dev/null 2>&1 || {
+    docker build -q --no-cache -t "$tools_tag" "$lab/tools" > /dev/null
+    docker run --rm "$tools_tag" qemu-system-aarch64 --version | head -1
+  }
   echo "$tools_tag" > "$work/tools-tag"
-  docker run --rm "$tools_tag" qemu-system-aarch64 --version | head -1
 }
 
 # Runs a command in the tool box, as the calling user, with the lab at /lab and .work at /work.
@@ -64,46 +71,51 @@ in_tools() {
   local more=()
   [ ! -L "$work/cat-lab" ] || more=(-v "$(realpath "$work/cat-lab"):/work/cat-lab:ro")     # your own one, in another place
   docker run --rm -i --user "$(id -u):$(id -g)" --memory 3g --memory-swap 3g --cpus "$(($(nproc) < 6 ? $(nproc) : 6))" \
-    -v "$lab:/lab:ro" -v "$work:/work" -e BASE_NAME="$base_name" -e BASE_SHA256="$base_sha256" -e BASE_URL="$base_url" -e CAT_LAB="$cat_lab_commit" \
+    -v "$lab:/lab:ro" -v "$work:/work" -e BASE_NAME="$base_name" -e BASE_SHA256="$base_sha256" -e BASE_URL="$base_url" \
+    -e CAT_LAB="$(in_cat_lab rev-parse HEAD)$([ -z "$(in_cat_lab status --porcelain)" ] || echo ", changed")" \
     "${more[@]}" "$tools_tag" "$@"
 }
 
 # A Pi that runs keeps the image it was started with (./run has its own link to it)
 image() {
-  [ -f "$work/tools-tag" ] || tools
+  tools
   cat_lab
   in_tools /lab/tools/make-image.sh
+}
+
+played_box() {                                                 # the tool box with what the played tests need besides
+  echo "rpi-vnc-boot-played:$({ cat "$work/tools-tag" "$lab/test/played/Dockerfile"; } | sha256sum | cut -c1-12)"
 }
 
 # The viewer on this computer with played hardware (test/played/), once with a checker for memory errors and once with one for threads. Each
 # part in a container of its own, five at a time: a part is mostly waiting
 run_tests() {
-  local parts=(remote desktop hangs encrypted monitors words) box out=$work/test tools
+  local parts=(remote desktop hangs hostile encrypted monitors words) box out=$work/test
   [ $# = 0 ] || parts=("$@")
-  [ -f "$work/tools-tag" ] || tools
+  tools
   cat_lab
-  tools=$(cat "$work/tools-tag")
-  box=rpi-vnc-boot-played:$({ echo "$tools"; cat "$lab/test/played/Dockerfile"; } | sha256sum | cut -c1-12)
-  docker image inspect "$box" > /dev/null 2>&1 || docker build -q -t "$box" --build-arg TOOLS="$tools" "$lab/test/played" > /dev/null
+  box=$(played_box)
+  docker image inspect "$box" > /dev/null 2>&1 || docker build -q -t "$box" --build-arg TOOLS="$(cat "$work/tools-tag")" "$lab/test/played" > /dev/null
   in_tools /lab/tools/compile.sh /work/build/arm64 > /dev/null
   mkdir -p "$out/pictures"
-  chmod 777 "$out/pictures"                                    # root in a container has no more rights here than anybody
   tools_tag=$box in_tools bash -c 'for i in address,undefined thread; do /lab/test/played/make.sh "/work/test/${i%%,*}" "$i" & jobs+=($!); done; for i in ${jobs[@]}; do wait $i || exit 1; done'
   {
     [ $# != 0 ] || echo units
     for part in "${parts[@]}"; do printf '%s\n' "$part address" "$part thread"; done
   } | xargs -P 5 -I{} bash -c 'set -- {}; "$0" one-test "$1" "${2:-}" > "'"$out"'/$1${2:+-$2}.log" 2>&1; echo "$1${2:+ ($2)}: $(tail -n 1 "'"$out"'/$1${2:+-$2}.log")"' "$lab/build" | tee "$out/result"
-  if grep -vE ': all (ok|tests passed: [0-9]+)$' "$out/result" > /dev/null; then grep -h FAILED "$out"/*.log; return 1; fi
+  if grep -vE ': all (ok|tests passed: [0-9]+)$' "$out/result" > /dev/null; then
+    cut -d: -f1 "$out/result" | sed -E 's/ \((.*)\)/-\1/' | while read -r part; do grep -H FAILED "$out/$part.log" || true; done
+    return 1
+  fi
 }
 
 one_test() {                                                   # PART PROGRAM, in the box for played tests; or "units", in the tool box
   if [ "$1" = units ]; then in_tools /lab/test/all.sh; return; fi
-  local box more=() tools
-  tools=$(cat "$work/tools-tag")
-  box=rpi-vnc-boot-played:$({ echo "$tools"; cat "$lab/test/played/Dockerfile"; } | sha256sum | cut -c1-12)
-  # setarch: the checker for threads wants its memory at the usual places. That call and mkfifo are all that these containers may do more than others
-  docker run --rm --network none --cap-drop ALL --cap-add MKNOD --security-opt seccomp=unconfined --memory 2g --memory-swap 2g --cpus 4 \
-    -v "$lab:/lab:ro" -v "$work/test:/work/test:ro" -v "$work/test/pictures:/pictures" "$box" timeout 150 setarch -R python3 -B /lab/test/played/try.py "$2" "$1"
+  # setarch: the checker for threads wants its memory at the usual places. For that call the containers may do more than others; else they
+  # may make pipes (MKNOD), and read and write your files whatever your umask is (DAC_OVERRIDE)
+  docker run --rm --network none --cap-drop ALL --cap-add MKNOD --cap-add DAC_OVERRIDE --security-opt seccomp=unconfined \
+    --memory 2g --memory-swap 2g --cpus "$(($(nproc) < 4 ? $(nproc) : 4))" \
+    -v "$lab:/lab:ro" -v "$work/test:/work/test:ro" -v "$work/test/pictures:/pictures" "$(played_box)" timeout 150 setarch -R python3 -B /lab/test/played/try.py "$2" "$1"
 }
 
 mkdir -p "$work"

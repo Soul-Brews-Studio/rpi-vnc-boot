@@ -16,7 +16,8 @@ const SPEED = 4;                                               // of the film, a
 let started = false;
 let filmed = false;                                            // the film is over
 let live = false;                                              // the picture is that of the Pi in this browser
-let viewer = false;                                            // our program is there, and looks for a screen to show
+let viewer = false;                                            // our program is there, with its desktop
+let ready = false;                                             // it has the whole picture of the demo computer, and waits for a click on "Show it"
 let shown = false;                                             // the screen of the demo computer is on the monitor
 let over = false;                                              // the emulator has stopped or could not start, and does not come back
 let loaded = false, megabytes = '';
@@ -111,8 +112,10 @@ async function start() {
     print: line => {
       time('serial');
       if (line.includes('] on the screen: ')) { time('viewer'); viewer = true; }
+      if (line.includes('] the picture of ')) { time('ready'); ready = true; }
       if (line.includes('PICTURE on the screen')) { time('shown'); shown = true; }
-      if (line.includes(' ended after ')) shown = false;
+      if (line.includes('back to the desktop')) shown = false;
+      if (line.includes(' ended after ')) ready = shown = false;
       say(line.replace(/\r/g, ''));
     },
     printErr: line => {                                        // our end of the cable gets its plug right after this warning
@@ -128,7 +131,7 @@ async function start() {
   window.pi = pi;
   if (over) return;
   window.cable = network(pi, () => over);
-  hands(pi, screen, () => over, () => live && shown, 20);      // until then nothing on the monitor wants them
+  hands(pi, screen, () => over, () => live && viewer, 20);     // until then nothing on the monitor wants them
   let ticks = 0, silent = 0;
   setInterval(() => {                                          // QEMU can also end by itself, as with a command line that it does not like
     const now = pi._page_ticks();
@@ -189,20 +192,21 @@ let most = 0;
 function words() {
   if (over) return;
   const left = window.cable?.waiting ?? 0;
-  most = live && viewer && !shown && left ? Math.max(most, left) : 0;
+  most = live && viewer && !shown && !ready && left ? Math.max(most, left) : 0;
   tag.className = live ? 'live' : '';
   tag.textContent = live ? 'Live' : `Recorded, ${SPEED} times as fast`;
-  tag.hidden = shown && live;                                  // it would lie on the other screen
+  tag.hidden = viewer && live;                                 // it would lie on the desktop
   screen.classList.toggle('picture', live && shown);
   if (live) bar.value = most ? 1 - left / most : 0;
   bar.hidden = live ? most < 1e5 : loaded;                     // less than that is only the greeting
   state.textContent = !live ? (loaded ? 'Your browser wakes the saved Pi up' : `Your browser loads a whole Raspberry Pi${megabytes}`)
       + (filmed ? ', and it goes on from here.' : '. Until then you see a film of its first 43 seconds.')
-    : shown ? `The screen of the demo computer. Click it and type. New pictures: ${(measured.rate ?? 0).toFixed(1)} each second.`
+    : shown ? `The screen of the demo computer. Click it and type; Ctrl+Alt+D goes back to the desktop. New pictures: ${(measured.rate ?? 0).toFixed(1)} each second.`
     : !bar.hidden ? `The first picture of the demo computer: ${((most - left) / 1e3).toFixed(0)} of ${(most / 1e3).toFixed(0)} kB have reached the Pi.`
-    : viewer ? 'Raspberry Pi OS is there, and our program looks for a screen in its network.'
+    : ready ? 'The desktop. Click the icons, drag the windows. "Show it" opens the screen of the demo computer. The Pi follows your hand a little late.'
+    : viewer ? 'Raspberry Pi OS is there, with its desktop. It looks for other computers on its network.'
     : 'Now Raspberry Pi OS starts in your browser, for real and slower.';
-  if (shown && live && power.hidden) {
+  if (viewer && live && power.hidden) {
     power.textContent = 'Start it again';
     power.hidden = false;
   }
