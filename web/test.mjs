@@ -90,12 +90,14 @@ await shot('4-desktop');
 check(await ask('tag.hidden'), 'nothing of the page lies on it');
 check(!await ask('measured.shown'), 'the desktop stays', await ask('state.textContent'));
 let from = performance.now();
-await click(284 / 1280, 295 / 720);
+await ask('{ const d = cable.demo.desktop, real = d.pointer; window.clicks = 0; d.pointer = (buttons, x, y) => { clicks += !!buttons; real.call(d, buttons, x, y); }; }');
+for (const _ of [1, 2]) await click(284 / 1280, 295 / 720);    // as many people do it
 await need(await until('measured.shown', 60), 'a click on "Show it", and there is the screen of the demo computer', `${((performance.now() - from) / 1000).toFixed(1)} s`);
 let least = 255;
 for (const end = performance.now() + 20000; least > 4 && performance.now() < end; await sleep(200)) least = Math.min(least, await ask(apart));
 check(least <= 4, 'the same picture, smaller', `${least.toFixed(1)} of 255 apart`);
-await sleep(3000);                                             // for half a second of its own time the Pi takes nothing for the remote screen, see src/view.c
+await sleep(600);                                              // for the first half second nothing counts there, see src/view.c
+check(await ask('clicks') === 0, 'a second click on "Show it" is not one on the demo computer', `${await ask('clicks')} came`);
 await click(0.3, 0.2);
 from = performance.now();
 await type('a');
