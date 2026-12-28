@@ -11,7 +11,9 @@ cp /lab/image/boot/vnc.txt "$t/shipped"
 try "the file as shipped" "$(sed 's/%/%%/g' "$t/shipped")" "server=find port=5900 view_only=no user= password= address=dhcp"
 try "Windows line ends and a BOM" '\xef\xbb\xbfserver = 192.0.2.20\r\nport = 5901\r\n' "server=192.0.2.20 port=5901"
 try "spaces and capitals" '  Server=mac.local  \n\tView_Only =  YES\n' "server=mac.local port=5900 view_only=yes"
-try "the panel" 'stats = yes\n' "stats=yes"
+try "the panel" 'stats = yes\n' "stats=yes desktop=no"
+try "the desktop stays" 'Desktop = Yes\n' "stats=no desktop=yes"
+try "neither yes nor no, for the desktop" 'desktop = 1\n' 'vnc.txt, line 1: desktop is yes or no'
 try "neither yes nor no" 'stats = on\n' 'vnc.txt, line 1: stats is yes or no'
 try "port behind the address" 'server = 192.0.2.20:5902\n' "server=192.0.2.20 port=5902"
 try "IPv6 address" 'server = 2001:db8::20\n' "server=2001:db8::20 port=5900"

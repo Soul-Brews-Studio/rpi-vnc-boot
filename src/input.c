@@ -15,13 +15,14 @@
 
 static struct device {                                         // devices[n] is /dev/input/event<n>; fd 0: closed
     int fd, x0, x1, y0, y1;
-    bool absolute, lost;                                       // lost: the kernel had to drop events
+    bool points, absolute, lost;                               // it moves a pointer, or it puts it at a place; the kernel had to drop events
     unsigned long down[KEY_CNT / (8 * sizeof(long)) + 1];
 } devices[MAX];
 static struct input_events on;
 static struct xkb_state *keys;
 static uint32_t pressed[KEY_CNT];                              // what was sent for a key, so that its release is the same symbol
 static int width = 1, height = 1, px, py, buttons;
+static bool pointer;                                           // somebody has moved it, and it was not unplugged since
 
 static bool has(const unsigned long *bits, int n) { return bits[n / (8 * sizeof *bits)] >> n % (8 * sizeof *bits) & 1; }
 
@@ -48,7 +49,7 @@ static void range(struct device *d, int code, int multi, int *low, int *high)
 
 void input_scan(int w, int h)
 {
-    if (w != width || h != height) width = w, height = h, px = w / 2, py = h / 2;
+    if (w != width || h != height) width = w, height = h, px = w / 2, py = h / 2, pointer = false;
     for (int n = 0; n < MAX; n++) {
         struct device *d = &devices[n];
         if (d->fd) continue;
@@ -71,6 +72,7 @@ void input_scan(int w, int h)
             range(d, ABS_X, ABS_MT_POSITION_X, &d->x0, &d->x1);
             range(d, ABS_Y, ABS_MT_POSITION_Y, &d->y0, &d->y1);
         }
+        d->points = d->absolute || has(types, EV_REL);
         if (ioctl(fd, EVIOCGRAB, 1)) say("cannot take %s for this program alone: %s", name, strerror(errno));
         say("input: %s%s", name, d->absolute ? " (points at a place)" : "");
     }
@@ -84,6 +86,29 @@ int input_poll(struct pollfd *p, int max)
     return n;
 }
 
+bool input_pointer(int *x, int *y, int *down)
+{
+    *x = px, *y = py, *down = buttons;
+    return pointer;
+}
+
+void input_let_go(void)
+{
+    for (int c = 0; c < KEY_CNT; c++) {
+        const uint32_t symbol = pressed[c];
+        pressed[c] = 0;                                        // when the finger goes up later, that is no news for anybody
+        if (symbol) on.key(on.ctx, symbol, false);
+    }
+}
+
+static void point(int down)
+{
+    pointer = true;
+    on.pointer(on.ctx, px, py, down);
+}
+
+static bool held(const char *modifier) { return xkb_state_mod_name_is_active(keys, modifier, XKB_STATE_MODS_EFFECTIVE) > 0; }
+
 static void key(int code, int value)                           // value: 0 up, 1 down, 2 still down (repeat)
 {
     int button = code == BTN_LEFT || code == BTN_TOUCH ? 1 : code == BTN_MIDDLE ? 2 : code == BTN_RIGHT ? 4 : 0;
@@ -92,8 +117,8 @@ static void key(int code, int value)                           // value: 0 up, 1
         return;                                                // sent with the position, at the end of the report
     }
     if (code >= KEY_CNT || (code >= BTN_MISC && code < KEY_OK)) return;
-    if (code == KEY_S && value == 1 && xkb_state_mod_name_is_active(keys, XKB_MOD_NAME_CTRL, XKB_STATE_MODS_EFFECTIVE) > 0 &&
-        xkb_state_mod_name_is_active(keys, XKB_MOD_NAME_ALT, XKB_STATE_MODS_EFFECTIVE) > 0) on.stats(on.ctx);
+    const bool ours = value == 1 && (code == KEY_S || code == KEY_D) && held(XKB_MOD_NAME_CTRL) && held(XKB_MOD_NAME_ALT);
+    if (ours) (code == KEY_S ? on.stats : on.desk)(on.ctx);
     else if (value == 1) pressed[code] = xkb_state_key_get_one_sym(keys, code + 8);
     if (pressed[code]) on.key(on.ctx, pressed[code], value != 0);
     if (value == 0) pressed[code] = 0;
@@ -104,8 +129,8 @@ static void wheel(int steps, int forward, int back)            // VNC knows a wh
 {
     for (; steps; steps += steps > 0 ? -1 : 1) {
         int b = steps > 0 ? forward : back;
-        on.pointer(on.ctx, px, py, buttons | b);
-        on.pointer(on.ctx, px, py, buttons);
+        point(buttons | b);
+        point(buttons);
     }
 }
 
@@ -150,7 +175,7 @@ static void event(struct device *d, const struct input_event *e, bool *moved)
         if (e->code == ABS_X || e->code == ABS_MT_POSITION_X) px = place(e->value, d->x0, d->x1, width), *moved = true;
         if (e->code == ABS_Y || e->code == ABS_MT_POSITION_Y) py = place(e->value, d->y0, d->y1, height), *moved = true;
     } else if (e->type == EV_SYN && *moved) {
-        on.pointer(on.ctx, px, py, buttons);
+        point(buttons);
         *moved = false;
     }
 }
@@ -168,6 +193,7 @@ void input_read(const struct pollfd *p, int count)
             while ((got = read(d->fd, e, sizeof e)) > 0)
                 for (size_t k = 0; k < got / sizeof *e; k++) event(d, &e[k], &moved);
             if (got == 0 || errno != EAGAIN) {                 // unplugged
+                if (d->points) pointer = false;                // before its buttons go up: nobody has let go of them, so that is no click
                 let_go(d, &moved);
                 if (moved) on.pointer(on.ctx, px, py, buttons);
                 close(d->fd);

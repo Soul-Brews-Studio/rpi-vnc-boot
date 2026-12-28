@@ -21,7 +21,7 @@ static bool says(const char *card, const char *what, const char *word)
     snprintf(path, sizeof path, "/sys/class/net/%s/%s", card, what);
     FILE *f = fopen(path, "r");
     if (!f) return false;
-    if (fscanf(f, "%15s", is) != 1) *is = 0;                   // "carrier" of a card that is down cannot be read
+    if (fscanf(f, "%15s", is) != 1) *is = 0;                   // "carrier" of a card that is off cannot be read
     fclose(f);
     return !strcmp(is, word);
 }
@@ -67,7 +67,7 @@ void net_state(struct net *n)
         wired |= !wifi;
         // A Wi-Fi card has a "carrier" while its password is still being checked. It is "up" when that was right.
         bool in = wifi ? says(card, "operstate", "up") : says(card, "carrier", "1");
-        struct net this = { .wifi = wifi, .cable = in, .index = if_nametoindex(card) };
+        struct net this = { .wifi = wifi, .cable = in, .off = says(card, "carrier", ""), .index = if_nametoindex(card) };
         strcpy(this.card, card);
         address_of(card, this.address, sizeof this.address);
         int score = 2 * (this.cable + (*this.address ? 2 : 0)) + !wifi;   // both work: the cable

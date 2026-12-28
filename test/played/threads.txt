@@ -1,0 +1,3 @@
+# What the checker for threads should not tell.
+# libvncclient writes new pixels into the picture while the main loop may read it: at worst it sees a half new picture, and draws it again
+called_from_lib:libvncclient.so.1

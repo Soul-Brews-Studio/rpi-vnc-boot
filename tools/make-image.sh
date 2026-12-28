@@ -36,6 +36,8 @@ for p in libvncclient1 liblzo2-2 libxkbcommon0; do           # whose they are, a
   put "/opt/arm64/root/usr/share/doc/$p/copyright" /opt/vnc-boot/lib "$p.copyright" 644
 done
 put /lab/LICENCES.md /opt/vnc-boot LICENCES.md 644
+sed -n '\#^//#!q; s#^// \{0,1\}##p' /work/cat-lab/src/core/shapes.c > "$tmp/LICENCE-font.txt"       # of the letters: the comment at the top
+put "$tmp/LICENCE-font.txt" /opt/vnc-boot LICENCE-font.txt 644
 put /lab/image/etc/systemd/system/vnc-boot-wifi.service $units vnc-boot-wifi.service 644     # started by "vnc-boot setup" only
 for u in vnc-boot.service vnc-boot-net.service; do
   put "/lab/image/etc/systemd/system/$u" $units "$u" 644
@@ -90,7 +92,8 @@ mcopy -o -i "$boot" "$tmp/cmdline.txt" "$tmp/config.txt" "$tmp/vnc.txt" ::
 echo "4. check the result"
 e2fsck -fn "$root" > "$tmp/fsck.log" 2>&1 || { cat "$tmp/fsck.log" >&2; exit 1; }
 have() { debugfs -R "stat $1" "$root" 2>/dev/null | grep -q 'Inode:' || { echo "missing in the image: $1" >&2; exit 1; }; }
-have /usr/share/consolefonts/Uni2-TerminusBold32x16.psf.gz
+have /usr/share/common-licenses/GPL-3                        # that of the finished viewer
+grep -q "SIL OPEN FONT LICENSE" "$tmp/LICENCE-font.txt" || { echo "the licence of the letters is not where it was" >&2; exit 1; }
 have /usr/sbin/dhcpcd
 have /usr/sbin/wpa_supplicant
 have /usr/sbin/iw
@@ -106,5 +109,6 @@ mv "$new" "$out"
   echo "from    $BASE_URL/$BASE_NAME"
   echo "sha256  $BASE_SHA256"
   echo "viewer  $(sha256sum < "$arm/vnc-boot" | cut -d' ' -f1)"
+  echo "desktop https://github.com/Soul-Brews-Studio/rpi-vnc-baremetal/tree/$CAT_LAB"
   echo "image   $(sha256sum < "$out" | cut -d' ' -f1), $(stat -c %s "$out") bytes"
 } | tee /work/out/rpi-vnc-boot.txt

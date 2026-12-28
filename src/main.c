@@ -17,9 +17,11 @@ void say(const char *fmt, ...)
 {
     va_list a;
     va_start(a, fmt);
+    flockfile(stderr);                                         // two threads, and each line stays in one piece
     fprintf(stderr, "[%7.1f] ", now());
     vfprintf(stderr, fmt, a);
     fputc('\n', stderr);
+    funlockfile(stderr);
     va_end(a);
 }
 
@@ -41,9 +43,9 @@ int main(int argc, char **argv)
         return 127;
     }
     if (!strcmp(what, "check")) {
-        printf("server=%s port=%d view_only=%s user=%s password=%s address=%s gateway=%s dns=%s resolution=%s keyboard=%s stats=%s wifi=%s wifi_password=%s wifi_country=%s start=%s\n",
+        printf("server=%s port=%d view_only=%s user=%s password=%s address=%s gateway=%s dns=%s resolution=%s keyboard=%s stats=%s desktop=%s wifi=%s wifi_password=%s wifi_country=%s start=%s\n",
                c.server, c.port, c.view_only ? "yes" : "no", c.user, *c.password ? "set" : "", c.address, c.gateway, c.dns,
-               c.resolution, c.keyboard, c.stats ? "yes" : "no", c.wifi, *c.wifi_password ? "set" : "", c.wifi_country, c.start);
+               c.resolution, c.keyboard, c.stats ? "yes" : "no", c.desktop ? "yes" : "no", c.wifi, *c.wifi_password ? "set" : "", c.wifi_country, c.start);
         if (*c.error) printf("%s\n", c.error);
         return *c.error ? 1 : 0;
     }

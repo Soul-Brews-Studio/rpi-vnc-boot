@@ -2,8 +2,7 @@
 # Runs in the tool box: ./build test
 set -uo pipefail
 t=$(mktemp -d) failed=0
-/lab/tools/compile.sh /work/build/arm64 > /dev/null || exit 1
-gcc="gcc -std=gnu17 -O2 -g -Wall -Wextra -Wno-format-truncation -fsanitize=address,undefined -fno-sanitize-recover=all -D_GNU_SOURCE"
+gcc="gcc -std=gnu17 -O2 -g -Wall -Wextra -Wno-format-truncation -fsanitize=address,undefined -fno-sanitize-recover=all -D_GNU_SOURCE -DRASPBERRY_PI_OS -I/work/cat-lab/src/core"
 for one in scale find; do
   ( $gcc -o "$t/$one" "/lab/test/$one.c" -lm && "$t/$one" ) > "$t/$one.log" 2>&1 &
   eval "$one=$!"

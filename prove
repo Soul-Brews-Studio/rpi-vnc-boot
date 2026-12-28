@@ -2,7 +2,7 @@
 """Tries every case on new SD cards and writes what happened to .work/proof/. Needs about 8 GB of memory.
 
   ./prove            everything: first the start times with one Pi alone (a Pi 3, then a Pi 4), then the other cases, four Pis side by side
-  ./prove start | pi4 | pi3a | wifi | server | cable | settings | own | mistake | cut      only these parts
+  ./prove start | pi4 | quiet | desk | pi3a | wifi | server | cable | settings | own | mistake | cut      only these parts
 
 Without pi3a and cut it took about 6 minutes. On a busy computer pi3a alone took 12.
 
@@ -59,18 +59,20 @@ class Pi:
     def shot(self, name):
         self.run("shot", PROOF / f"{name}.png")
 
-    def message(self, name, words):                            # a picture of the waiting screen, and that it says these words
+    def message(self, name, words, what="the screen says why there is no picture"):    # a picture of the waiting screen, and that it says these words
         end, said = time.time() + 5 * SLOW, ""
         while words not in said and time.time() < end:         # its line comes a moment after the one with the reason
             time.sleep(0.05)
             said = ([""] + re.findall(r"on the screen: (.*)", self.log()))[-1]
+        # Three signs of the desktop, see desk.c: the red button of the window, the letters of its title, the letters of the text
         look = lambda: (self.shot(name), self.exec("""/usr/bin/python3 -I -c 'from PIL import Image
-i = Image.open("/pi/shown.png").convert("RGB"); d = list(i.getdata())
-print(i.getpixel((5, 5)) == (16, 21, 28), d.count((255, 255, 255)) > 500, d.count((0x9f, 0xb3, 0xc8)) > 1000)'""").strip())[1]
+i = Image.open("/pi/shown.png").convert("RGB"); n = i.width / 1280
+def count(color, *area): return list(i.crop([round(a * n) for a in area]).getdata()).count(color)
+print(count((255, 95, 87), 92, 131, 106, 145) > 100, count((29, 29, 31), 100, 170, 590, 215) > 500, count((85, 85, 92), 100, 215, 590, 340) > 150)'""").strip())[1]
         while (seen := look()) != "True True True" and time.time() < end:      # and the picture a moment after the line
             time.sleep(0.2)
         good = seen == "True True True" and words in said
-        self.say(good, f"the screen says why there is no picture: \"{words}\", proof/{name}.png" + ("" if good else f"; last: {said}, {seen}"))
+        self.say(good, f"{what}: \"{words}\", proof/{name}.png" + ("" if good else f"; last: {said}, {seen}"))
 
     def back(self, what, repair, seconds=60, least=0):         # repair something, and wait for the picture; it cannot be there before "least"
         before, start = len(self.pictures()), time.time()
@@ -90,6 +92,9 @@ print(i.getpixel((5, 5)) == (16, 21, 28), d.count((255, 255, 255)) > 500, d.coun
 
     def server(self, *what):
         self.run("server", *what)
+
+    def count(self, pattern):
+        return len(re.findall(pattern, self.log()))
 
     def exec(self, command, **kw):
         return subprocess.run(["docker", "exec", "-u", f"{os.getuid()}:{os.getgid()}", "-e", "DISPLAY=:0", self.name, "bash", "-c", command],
@@ -113,23 +118,31 @@ awk '/^Vm(RSS|HWM)/ { print int($2 / 1024) }' /proc/$(systemctl show -P MainPID 
         self.say(good, f"memory {what}: " + (f"{now} of {total} MB available, {low} at the lowest; the viewer has {viewer} MB, {most} at the most; "
                                              f"stopped for lack of memory: {killed}" if len(said) == 6 else f"no answer: {said}"))
 
-    def typed(self, text, first=None):                         # what the remote computer gets when TEXT is typed on the Pi, after the keys FIRST
-        self.exec("pkill -x xinput; rm /pi/input.log")   # the recorder of the last time
+    def own(self):                                             # KB that the viewer has for itself
+        return int(self.ssh("grep RssAnon /proc/$(systemctl show -P MainPID vnc-boot)/status").split()[1])
+
+    def recorded(self, do):                                    # what the remote computer gets from keyboard and mouse while do() runs
+        self.exec("pkill -x xinput; rm /pi/input.log")         # the recorder of the last time
         subprocess.run(["docker", "exec", "-d", "-u", f"{os.getuid()}:{os.getgid()}", "-e", "DISPLAY=:0", self.name, "bash", "-c",
-                        "timeout 20 xinput test-xi2 --root > /pi/input.log 2>&1"])
+                        "timeout 60 xinput test-xi2 --root > /pi/input.log 2>&1"])
         log = self.dir / "input.log"
         while not (log.exists() and "keyboard" in log.read_text()):
             time.sleep(0.1)
         time.sleep(1)
-        if first:
-            self.run("press", first)
-        self.run("type", text)
+        do()
         seen = None
-        while seen != (codes := re.findall(r"\(RawKeyPress\)\n(?:(?!EVENT).*\n)*? *detail: (\d+)", log.read_text())):
-            seen = codes
+        while seen != (now := log.read_text()):
+            seen = now
             time.sleep(1.5)                                    # until nothing more comes
+        return now
+
+    def events(self, do):
+        return re.findall(r"\((Raw\w+)\)", self.recorded(do))
+
+    def typed(self, text, first=None):                         # the names of the keys, when TEXT is typed on the Pi after the keys FIRST
+        said = self.recorded(lambda: (self.run("press", first) if first else None, self.run("type", text)))
         names = dict(re.findall(r"keycode +(\d+) = (\S+)", self.exec("xmodmap -pke")))
-        return [names.get(c, c) for c in codes]
+        return [names.get(c, c) for c in re.findall(r"\(RawKeyPress\)\n(?:(?!EVENT).*\n)*? *detail: (\d+)", said)]
 
 
 def start(pi):
@@ -151,6 +164,154 @@ def pi4(pi):
     pi.say(keys == "Shift_L h e l l o space p i minus 7".split(), f"typed \"Hello pi-7\" on the Pi 4, the server got: {' '.join(keys)}")
     pi.run("power", "off")
     pi.power_on("Raspberry Pi 4 Model B: second start")
+
+
+def quiet(pi):                                                 # what somebody sees who switches it on
+    pi.run("new", "pi4")
+    for what in "the first start of the card", "the next one":
+        looks = subprocess.Popen(["docker", "exec", "-u", f"{os.getuid()}:{os.getgid()}", pi.name, "/usr/bin/python3", "-I", "/lab/tools/looks.py", str(180 * SLOW)],
+                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        pi.run("power", "on")
+        said = looks.communicate()[0].strip()
+        pi.say(looks.returncode == 0, f"{what}: {said}")
+        if what != "the next one": pi.run("power", "off")
+
+
+def desk(pi):                                                  # the desktop under a hand; all places for a monitor of 1280x720, see shell.c of Cat Lab OS
+    windows = {"network": (24, 480), "address": (632, 40), "server": (76, 118), "picture": (850, 420), "about": (400, 150)}
+    dock = {"network": (526, 639), "address": (602, 639), "server": (678, 639), "picture": (754, 639)}
+
+    def colours(*places):                                      # of the monitor, now
+        pi.run("shot", pi.dir / "look.png")
+        return json.loads(pi.exec("/usr/bin/python3 -I -c 'from PIL import Image; i = Image.open(\"/pi/shown.png\").convert(\"RGB\"); "
+                                  f"print([list(i.getpixel(p)) for p in {places}])'"))
+
+    def until(sees, seconds=10):                               # looks again and again: a Pi on a busy computer takes a while
+        end = time.monotonic() + seconds * SLOW
+        while not (good := sees()) and time.monotonic() < end:
+            time.sleep(0.1)
+        return good
+
+    def lit(at):                                               # a window with its red button lit, which only the first one has? Its place
+        return colours((at[0] + 18, at[1] + 19)) == [[255, 95, 87]]
+
+    def front(at):
+        return until(lambda: lit(at))
+
+    def arrived(x, y):                                         # the pointer: a black arrow with a white edge
+        def sees():
+            edge, inside = colours((x - 1, y + 5), (x + 1, y + 5))
+            return min(edge) > 250 and max(inside) < 40
+        return until(sees)
+
+    def click(x, y):
+        pi.run("point", x, y)
+        time.sleep(0.2)
+        pi.run("click", "left")
+
+    def shows(what, do):                                       # after that the remote screen is there, on the same connection
+        before = len(pi.pictures())
+        do()
+        pi.wait(f"remote screen after {what}", "PICTURE on the screen", 15, before)
+        good, pixels = pi.same()
+        pi.say(good and pi.count("connected to") == 1, f"{what}: the remote screen is there, {pi.count('connected to')} connection; {pixels}")
+
+    def back():
+        before = pi.count("back to the desktop")
+        pi.run("press", "ctrl-alt-d")
+        pi.wait("desktop", "back to the desktop", 10, before)
+
+    pi.run("new", "pi4")
+    pi.run("set", "desktop = yes")
+    pi.run("key")
+    pi.run("power", "on")
+    pi.wait("monitor", "monitor: ")
+    time.sleep(0.7)
+    pi.shot("start-screen")
+    white, ink = pi.exec("""/usr/bin/python3 -I -c 'from PIL import Image
+i = Image.open("/pi/shown.png").convert("L"); h = i.crop((500, 60, 780, 500)).histogram()
+print(i.getpixel((5, 5)) == i.getpixel((1270, 700)) == 255, sum(h[:60]) > 3000)'""").split()
+    pi.say(white == ink == "True", "the first seconds: the kitten in ink on white, proof/start-screen.png")
+    pi.wait("picture in memory", "the picture of .* is ready", 60)
+    pi.wait("tablet", "points at a place", 10)
+    time.sleep(3)
+    pi.message("desktop", "Its picture is ready", "desktop = yes, connected")
+    pi.say(not pi.pictures(), "the desktop stays: the remote screen does not come by itself")
+    for name, at in dock.items():
+        click(*at)
+        good = front(windows[name])
+        pi.shot(f"window-{name}")
+        pi.say(good, f"a click on \"{'Cable' if name == 'network' else name.capitalize()}\" in the dock: its window is in front, proof/window-{name}.png")
+    click(50, 15)
+    time.sleep(0.4 * SLOW)
+    pi.shot("menu")
+    click(100, 55)
+    good = front(windows["about"])
+    pi.shot("window-about")
+    pi.say(good, "the kitten opens the menu, \"About Cat Lab OS\" its window")
+    click(418, 169)
+    pi.say(until(lambda: not lit(windows["about"]) and lit(windows["picture"])), "its red button closes it")
+
+    shows("a click on \"Show it\"", lambda: click(926, 598))
+    pi.shot("remote")
+    keys = pi.typed("Hello pi-7")
+    pi.say(keys == "Shift_L h e l l o space p i minus 7".split(), f"typed there, the server got: {' '.join(keys)}")
+    back()
+    good = front(windows["picture"])
+    got = pi.events(lambda: [pi.run("type", "abc"), click(900, 60), pi.run("click", "up")])
+    pi.say(good and got == [], f"Ctrl+Alt+D brings the desktop back, with its windows; typed and clicked there, the server got: {' '.join(got) or 'nothing'}")
+    shows("a click on the server in the list", lambda: (click(678, 639), front(windows["server"]), click(300, 363)))
+    back()
+    shows("only the keyboard, Tab and Enter", lambda: (pi.run("press", "tab"), pi.run("press", "ret")))
+    back()
+
+    pi.run("point", 640, 360)
+    good = arrived(640, 360)                                   # or the tablet is gone before the Pi has read that
+    pi.run("unplug", "tablet")
+    pi.run("plug", "mouse")
+    pi.wait("mouse", "input: .*Mouse", 15)
+    time.sleep(0.5)
+    pi.run("move", -240, -221)                                 # to the title of the first window
+    good &= arrived(400, 139)
+    pi.run("hold", "left")
+    pi.run("move", 100, -30)
+    pi.run("move", 100, -30)
+    good &= arrived(600, 79) and front((276, 58))
+    pi.run("release", "left")
+    pi.run("move", 0, 300)
+    pi.say(good and arrived(600, 379) and lit((276, 58)), "a USB mouse drags the window 200 to the right and 60 up; then it stays there")
+    pi.shot("dragged")
+
+    pi.server("stop")
+    pi.wait("end of the connection", "ended after", 30)
+    time.sleep(3)
+    pi.shot("desktop-server-gone")
+    pi.say(pi.count("PICTURE on") == 3, "the server goes: the desktop stays, proof/desktop-server-gone.png")
+    ready = pi.count("the picture of .* is ready")
+    pi.server("start")
+    pi.wait("connection", "the picture of .* is ready", 60, ready)
+    time.sleep(2)
+    pi.say(pi.count("PICTURE on") == 3, "it is there again: connected, and the desktop is still there, as somebody was using it")
+    (PROOF / "desk.log").write_text(pi.log())
+
+    pi.run("power", "off")
+    (pi.dir / "monitor").write_text("1920x1080\n")
+    pi.server("start", "1920x1080")
+    pi.run("power", "on")
+    pi.wait("picture in memory", "the picture of .* is ready", 180)
+    pi.wait("tablet", "points at a place", 10)
+    for x, y in dock.values():
+        click(x * 3 // 2, y * 3 // 2)
+    good = front([v * 3 // 2 for v in windows["picture"]])
+    pi.shot("desktop-1920x1080")
+    before = pi.own()
+    for _ in range(5):
+        shown = len(pi.pictures())
+        click(926 * 3 // 2, 598 * 3 // 2)
+        pi.wait("remote screen", "PICTURE on the screen", 15, shown)
+        back()
+    after = pi.own()
+    pi.say(good and after < before + 1500, f"desktop and remote screen of 1920x1080: the viewer has {before} KB, {after} KB after going there and back 5 times")
 
 
 def wifi(pi):                                                  # no cable: wlan0 of the Pi, a simulated radio, and an access point behind it
@@ -353,7 +514,7 @@ def settings(pi):
     pi.run("press", "ctrl-alt-s")
     time.sleep(1)
     gone, pixels = pi.same()
-    pi.say("in the area (912, 0, 1280, 112)" in differs and gone, f"Ctrl+Alt+S shows CPU, GPU and RAM, also with view_only: {differs}; pressed again: {pixels}")
+    pi.say("in the area (996, 40, 1264, 203)" in differs and gone, f"Ctrl+Alt+S shows CPU, GPU, RAM and network, also with view_only: {differs}; pressed again: {pixels}")
     who = pi.ssh("id -un; systemctl is-active vnc-boot vnc-boot-net | xargs").split()
     pi.say(who == ["root", "active", "active"], f"SSH with the key from the card: {' '.join(who) or 'no answer'}")
     probe = "ps -o user= -p $(pgrep -x vnc-boot | head -1); sshd -T 2>/dev/null | grep -E '^(passwordauthentication|permitrootlogin|kbdinter)'; passwd -S root pi 2>/dev/null; passwd -S pi"
@@ -406,8 +567,8 @@ def cut(pi):                                                   # Raspberry Pi OS
     pi.power_on("the start after that")
 
 
-PARTS = {"start": start, "pi4": pi4, "pi3a": pi3a, "wifi": wifi, "server": server, "cable": cable, "settings": settings, "own": own, "mistake": mistake, "cut": cut}
-SIDE_BY_SIDE = [["wifi"], ["server", "cut"], ["settings", "own"], ["cable", "mistake", "pi3a"]]       # four Pis at a time, about equally long
+PARTS = {"start": start, "pi4": pi4, "quiet": quiet, "desk": desk, "pi3a": pi3a, "wifi": wifi, "server": server, "cable": cable, "settings": settings, "own": own, "mistake": mistake, "cut": cut}
+SIDE_BY_SIDE = [["wifi", "quiet", "mistake"], ["server", "cut"], ["desk", "settings", "own"], ["cable", "pi3a"]]       # four Pis at a time, about equally long
 
 
 def part(name):

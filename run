@@ -31,6 +31,10 @@
   run key | nokey          put a new SSH key on the card while the power is off, or take it away
   run ssh [COMMAND]        log in with that key
   run type TEXT            on the keyboard of the Pi;   run press alt-shift   several keys at once
+  run point X Y            with its mouse, in pixels of the Pi's monitor;   run click left | middle | right | up | down
+  run hold left | release left     to drag something
+  run move DX DY           the same with one that says only how far it went, after "unplug tablet" and "plug mouse"
+  run unplug | plug keyboard | tablet | mouse       on the USB ports; at the start there are a keyboard and a tablet (not on virt)
   run rm                   stop everything, throw the card away
 
 It needs docker and Python on Linux, and runs in one container. Ports are open on this computer only; "run view" adds the page to your
@@ -49,6 +53,7 @@ WEB = pathlib.Path(f"/run/user/{os.getuid()}") / NAME    # with --only: the sock
 LINK = RUN.with_name(f"link-{VIEW + 1}")                         # we made a link in the tailnet; stays when tailscale cannot be asked
 SLOW = float(os.environ.get("RPI_VNC_SLOW", 1))
 ME = f"{os.getuid()}:{os.getgid()}"
+USB = {"keyboard": "kbd", "tablet": "tablet", "mouse": "mouse"}
 PICTURE = re.compile(r"\[ *([\d.]+)\] PICTURE on the screen")
 
 
@@ -295,6 +300,26 @@ def type_text(text):
         time.sleep(0.15)
 
 
+def point(x, y):
+    w, h = map(int, (RUN / "monitor").read_text().split("x"))
+    place = lambda v, size: -(-int(v) * 0x7fff // (size - 1))
+    qmp("input-send-event", events=[{"type": "abs", "data": {"axis": a, "value": v}} for a, v in (("x", place(x, w)), ("y", place(y, h)))])
+
+
+def move(dx, dy):
+    qmp("input-send-event", events=[{"type": "rel", "data": {"axis": a, "value": int(v)}} for a, v in (("x", dx), ("y", dy))])
+
+
+def button(which, down):
+    qmp("input-send-event", events=[{"type": "btn", "data": {"button": {"up": "wheel-up", "down": "wheel-down"}.get(which, which), "down": down}}])
+
+
+def click(which):
+    for down in (True, False):
+        button(which, down)
+        time.sleep(0.1)
+
+
 def view(where=None):
     page = "vnc.html?autoconnect=true&reconnect=true&resize=scale"
     only = (RUN / "only").exists()
@@ -415,6 +440,12 @@ def main(args):
     elif what == "ssh": sys.exit(ssh(*rest))
     elif what == "type" and rest: type_text(" ".join(rest))
     elif what == "press" and rest: qmp("send-key", keys=[{"type": "qcode", "data": k} for k in rest[0].split("-")])
+    elif what == "point" and len(rest) == 2: point(*rest)
+    elif what == "move" and len(rest) == 2: move(*rest)
+    elif what == "click" and rest and rest[0] in ("left", "middle", "right", "up", "down"): click(rest[0])
+    elif what in ("hold", "release") and rest in (["left"], ["middle"], ["right"]): button(rest[0], what == "hold")
+    elif what == "unplug" and rest and rest[0] in USB: qmp("device_del", id=rest[0])
+    elif what == "plug" and rest and rest[0] in USB: qmp("device_add", driver=f"usb-{USB[rest[0]]}", id=rest[0], bus="usb-bus.0")
     elif what == "rm": rm()
     else: sys.exit(__doc__)
 
